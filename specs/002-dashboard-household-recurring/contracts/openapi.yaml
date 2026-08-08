@@ -1,0 +1,644 @@
+openapi: 3.0.3
+info:
+  title: Tracker API — 002 Dashboard, Household Overview & Recurring
+  version: 0.2.0
+  description: |
+    Contract deltas for feature 002. Extends 001 `/api/v1` surface.
+    Money fields are decimal integer strings (minor units), never floats.
+servers:
+  - url: /api/v1
+
+paths:
+  /accounts:
+    post:
+      summary: Create account (with optional opening balance)
+      operationId: createAccountV2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+    get:
+      summary: List accounts with current balances
+      operationId: listAccountsWithBalances
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, totalBalanceMinor, currency]
+                properties:
+                  currency:
+                    $ref: "#/components/schemas/CurrencyCode"
+                  totalBalanceMinor:
+                    $ref: "#/components/schemas/MoneyMinor"
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Account"
+
+  /accounts/{accountId}:
+    patch:
+      summary: Update account name and/or opening balance
+      operationId: patchAccount
+      parameters:
+        - $ref: "#/components/parameters/accountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Not found
+
+  /transfers:
+    post:
+      summary: Transfer between own accounts
+      operationId: createTransfer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Validation error
+        "404":
+          description: Account not found
+
+  /dashboard/cashflow:
+    get:
+      summary: Personal monthly cashflow for Sankey (income/expense only)
+      operationId: getDashboardCashflow
+      parameters:
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashflowOverview"
+
+  /dashboard/trends:
+    get:
+      summary: Multi-month income vs expense totals
+      operationId: getDashboardTrends
+      parameters:
+        - name: endMonth
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+        - name: months
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 6
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendOverview"
+
+  /dashboard/balances:
+    get:
+      summary: Live all-time account balances (ignores month)
+      operationId: getDashboardBalances
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currency, totalBalanceMinor, accounts]
+                properties:
+                  currency:
+                    $ref: "#/components/schemas/CurrencyCode"
+                  totalBalanceMinor:
+                    $ref: "#/components/schemas/MoneyMinor"
+                  accounts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AccountBalance"
+
+  /households/{householdId}/dashboard/cashflow:
+    get:
+      summary: Household-scoped monthly cashflow
+      operationId: getHouseholdCashflow
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashflowOverview"
+        "403":
+          description: Not a member
+
+  /households/{householdId}/dashboard/trends:
+    get:
+      summary: Household multi-month income vs expense
+      operationId: getHouseholdTrends
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - name: endMonth
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+        - name: months
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 6
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendOverview"
+        "403":
+          description: Not a member
+
+  /households/{householdId}/dashboard/who-owes-whom:
+    get:
+      summary: Live who-owes-whom preview for a UTC month
+      operationId: getHouseholdWhoOwesWhom
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhoOwesWhom"
+        "403":
+          description: Not a member
+
+  /households/{householdId}/invites:
+    post:
+      summary: Invite any email (sends link; 7-day expiry)
+      operationId: createHouseholdInviteAnyEmail
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "201":
+          description: Pending invite created (email send attempted)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdInvite"
+        "403":
+          description: Not a member
+
+  /invites/token/{token}:
+    get:
+      summary: Resolve invite token (authenticated; no secrets in response beyond household name)
+      operationId: getInviteByToken
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Pending valid invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdInvite"
+        "410":
+          description: Expired or invalid
+
+  /invites/token/{token}/accept:
+    post:
+      summary: Accept invite by token after OIDC login
+      operationId: acceptInviteByToken
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitAcceptBody"
+      responses:
+        "200":
+          description: Membership created
+        "410":
+          description: Expired or invalid
+        "409":
+          description: Currency mismatch or conflict
+
+  /recurring:
+    get:
+      summary: List my recurring definitions
+      operationId: listRecurring
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RecurringDefinition"
+    post:
+      summary: Create recurring income or expense definition
+      operationId: createRecurring
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringDefinition"
+
+  /recurring/{definitionId}:
+    patch:
+      summary: Update or disable recurring definition
+      operationId: patchRecurring
+      parameters:
+        - $ref: "#/components/parameters/definitionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringDefinition"
+        "404":
+          description: Not found
+    delete:
+      summary: Soft-delete recurring definition
+      operationId: deleteRecurring
+      parameters:
+        - $ref: "#/components/parameters/definitionId"
+      responses:
+        "204":
+          description: Deleted
+
+  /recurring/run-due:
+    post:
+      summary: Generate due recurring occurrences for the current user (idempotent)
+      operationId: runDueRecurring
+      responses:
+        "200":
+          description: Generation result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [createdCount]
+                properties:
+                  createdCount:
+                    type: integer
+                    minimum: 0
+
+components:
+  parameters:
+    accountId:
+      name: accountId
+      in: path
+      required: true
+      schema: { type: string }
+    householdId:
+      name: householdId
+      in: path
+      required: true
+      schema: { type: string }
+    definitionId:
+      name: definitionId
+      in: path
+      required: true
+      schema: { type: string }
+
+  schemas:
+    MoneyMinor:
+      type: string
+      pattern: "^-?[0-9]+$"
+      description: Integer minor units as string (may be negative for balances/leftover)
+    CurrencyCode:
+      type: string
+      minLength: 3
+      maxLength: 3
+    YearMonth:
+      type: string
+      pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+
+    Account:
+      type: object
+      required: [id, name, currency, isDefault, openingBalanceMinor, currentBalanceMinor]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        isDefault: { type: boolean }
+        openingBalanceMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currentBalanceMinor: { $ref: "#/components/schemas/MoneyMinor" }
+
+    AccountCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        isDefault: { type: boolean, default: false }
+        openingBalanceMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+          description: Defaults to 0; negative allowed
+
+    AccountPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        openingBalanceMinor: { $ref: "#/components/schemas/MoneyMinor" }
+
+    AccountBalance:
+      type: object
+      required: [accountId, name, openingBalanceMinor, currentBalanceMinor]
+      properties:
+        accountId: { type: string }
+        name: { type: string }
+        openingBalanceMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currentBalanceMinor: { $ref: "#/components/schemas/MoneyMinor" }
+
+    TransferCreate:
+      type: object
+      required: [fromAccountId, toAccountId, amountMinor, title, effectiveAt]
+      properties:
+        fromAccountId: { type: string }
+        toAccountId: { type: string }
+        amountMinor:
+          type: string
+          pattern: "^[1-9][0-9]*$"
+        title: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
+        effectiveAt: { type: string, format: date-time }
+
+    Transaction:
+      type: object
+      required: [id, type, title, amountMinor, currency, accountId, effectiveAt]
+      properties:
+        id: { type: string }
+        type:
+          type: string
+          enum: [income, expense, settlement, transfer]
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        accountId: { type: string }
+        transferToAccountId: { type: string, nullable: true }
+        categoryId: { type: string, nullable: true }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string, nullable: true }
+        voidedAt: { type: string, format: date-time, nullable: true }
+
+    CashflowOverview:
+      type: object
+      required:
+        - yearMonth
+        - currency
+        - incomeTotalMinor
+        - expenseTotalMinor
+        - leftoverMinor
+        - incomes
+        - expenses
+      properties:
+        yearMonth: { $ref: "#/components/schemas/YearMonth" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        incomeTotalMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        expenseTotalMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        leftoverMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        incomes:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowNode" }
+        expenses:
+          type: array
+          items: { $ref: "#/components/schemas/CashflowNode" }
+
+    CashflowNode:
+      type: object
+      required: [label, amountMinor]
+      properties:
+        label: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+
+    TrendOverview:
+      type: object
+      required: [currency, months]
+      properties:
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        months:
+          type: array
+          items:
+            type: object
+            required: [yearMonth, incomeTotalMinor, expenseTotalMinor]
+            properties:
+              yearMonth: { $ref: "#/components/schemas/YearMonth" }
+              incomeTotalMinor: { $ref: "#/components/schemas/MoneyMinor" }
+              expenseTotalMinor: { $ref: "#/components/schemas/MoneyMinor" }
+
+    WhoOwesWhom:
+      type: object
+      required: [yearMonth, currency, status, obligations]
+      properties:
+        yearMonth: { $ref: "#/components/schemas/YearMonth" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        status:
+          type: string
+          enum: [live, active, stale]
+        obligations:
+          type: array
+          items:
+            type: object
+            required: [fromUserId, toUserId, amountMinor]
+            properties:
+              fromUserId: { type: string }
+              toUserId: { type: string }
+              amountMinor:
+                type: string
+                pattern: "^[1-9][0-9]*$"
+
+    HouseholdInvite:
+      type: object
+      required: [id, householdId, inviteeEmail, status, expiresAt]
+      properties:
+        id: { type: string }
+        householdId: { type: string }
+        inviteeEmail: { type: string, format: email }
+        inviteeUserId: { type: string, nullable: true }
+        status:
+          type: string
+          enum: [pending, accepted, declined, cancelled]
+        expiresAt: { type: string, format: date-time }
+        emailLastStatus:
+          type: string
+          enum: [pending, sent, failed, logged]
+        # raw token never returned after create email send
+
+    SplitAcceptBody:
+      type: object
+      required: [shares]
+      properties:
+        shares:
+          type: array
+          items:
+            type: object
+            required: [userId, shareBps]
+            properties:
+              userId: { type: string }
+              shareBps:
+                type: integer
+                minimum: 0
+                maximum: 10000
+
+    RecurringDefinition:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - amountMinor
+        - currency
+        - accountId
+        - categoryId
+        - dayOfMonth
+        - active
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [income, expense]
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        householdId: { type: string, nullable: true }
+        dayOfMonth:
+          type: integer
+          minimum: 1
+          maximum: 31
+        active: { type: boolean }
+
+    RecurringCreate:
+      type: object
+      required: [kind, title, amountMinor, accountId, categoryId, dayOfMonth]
+      properties:
+        kind:
+          type: string
+          enum: [income, expense]
+        title: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
+        amountMinor:
+          type: string
+          pattern: "^[1-9][0-9]*$"
+        accountId: { type: string }
+        categoryId: { type: string }
+        householdId: { type: string, nullable: true }
+        dayOfMonth:
+          type: integer
+          minimum: 1
+          maximum: 31
+        active: { type: boolean, default: true }
+
+    RecurringPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
+        amountMinor:
+          type: string
+          pattern: "^[1-9][0-9]*$"
+        accountId: { type: string }
+        categoryId: { type: string }
+        dayOfMonth:
+          type: integer
+          minimum: 1
+          maximum: 31
+        active: { type: boolean }
