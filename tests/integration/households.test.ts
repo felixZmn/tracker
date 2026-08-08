@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { createTestUser, cleanupUser } from "./helpers";
+import { createHousehold, listSplitRatioVersions } from "@/src/server/services/household-service";
+import { createInvite, acceptInvite, equalShares } from "@/src/server/services/invite-service";
+import { getHouseholdForMember } from "@/src/server/services/household-service";
+import { SHARE_BPS_TOTAL } from "@/src/server/domain/split";
+
+const userIds: string[] = [];
+
+afterEach(async () => {
+  for (const id of userIds.splice(0)) {
+    await cleanupUser(id);
+  }
+});
+
+describe("households", () => {
+  it("creates household with 10000 bps for creator", async () => {
+    const a = await createTestUser("ha");
+    userIds.push(a.user.id);
+    const hh = await createHousehold(a.user.id, { name: "Home", currency: "EUR" });
+    const versions = await listSplitRatioVersions(a.user.id, hh.id);
+    expect(versions[0]?.shares).toEqual([
+      { userId: a.user.id, shareBps: SHARE_BPS_TOTAL },
+    ]);
+  });
+
+  it("invite pending then accept; non-member denied", async () => {
+    const a = await createTestUser("hb");
+    const b = await createTestUser("hc");
+    userIds.push(a.user.id, b.user.id);
+    const hh = await createHousehold(a.user.id, { name: "Pair", currency: "EUR" });
+    const invite = await createInvite(a.user.id, hh.id, b.user.email!);
+    expect(invite.status).toBe("pending");
+
+    await expect(getHouseholdForMember(b.user.id, hh.id)).rejects.toMatchObject({
+      code: "forbidden",
+    });
+
+    await acceptInvite(
+      b.user.id,
+      invite.id,
+      equalShares([a.user.id, b.user.id]),
+    );
+    const hhB = await getHouseholdForMember(b.user.id, hh.id);
+    expect(hhB.id).toBe(hh.id);
+  });
+
+  it("rejects invite for unknown email", async () => {
+    const a = await createTestUser("hd");
+    userIds.push(a.user.id);
+    const hh = await createHousehold(a.user.id, { name: "Solo", currency: "EUR" });
+    await expect(
+      createInvite(a.user.id, hh.id, "nobody@example.com"),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+});

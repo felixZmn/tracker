@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CategoryKind {
+  income
+  expense
+}
+
+enum TransactionType {
+  income
+  expense
+  settlement
+}
+
+enum MembershipStatus {
+  active
+  left
+}
+
+enum InviteStatus {
+  pending
+  accepted
+  declined
+  cancelled
+}
+
+enum SettlementStatus {
+  active
+  stale
+  voided
+}
+
+model User {
+  id             String   @id @default(cuid())
+  oidcSubject    String   @unique
+  email          String?
+  displayName    String?
+  currency       String?
+  currencyLocked Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  accounts                Account[]
+  categories              Category[]
+  transactions            Transaction[]
+  memberships             HouseholdMembership[]
+  invitesSent             HouseholdInvite[]      @relation("InviteInviter")
+  invitesReceived         HouseholdInvite[]      @relation("InviteInvitee")
+  householdsCreated       Household[]            @relation("HouseholdCreator")
+  splitRatioVersions      SplitRatioVersion[]    @relation("SplitRatioCreator")
+  splitRatioShares        SplitRatioShare[]
+  settlementsCreated      Settlement[]           @relation("SettlementCreator")
+  settlementTransfersFrom SettlementTransfer[]   @relation("TransferFrom")
+  settlementTransfersTo   SettlementTransfer[]   @relation("TransferTo")
+
+  @@index([email])
+}
+
+model Account {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  currency   String
+  isDefault  Boolean   @default(false)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@index([userId, isDefault])
+}
+
+model Category {
+  id         String       @id @default(cuid())
+  userId     String
+  name       String
+  kind       CategoryKind
+  archivedAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+}
+
+model Transaction {
+  id                    String          @id @default(cuid())
+  userId                String
+  accountId             String
+  categoryId            String
+  type                  TransactionType
+  title                 String
+  description           String?
+  amountMinor           BigInt
+  currency              String
+  effectiveAt           DateTime
+  householdId           String?
+  splitOverride         Json?
+  settlementId          String?
+  settlementTransferId  String?
+  voidedAt              DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account            Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category           Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  household          Household?         @relation(fields: [householdId], references: [id], onDelete: SetNull)
+  settlement         Settlement?        @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  settlementTransfer SettlementTransfer? @relation(fields: [settlementTransferId], references: [id], onDelete: SetNull)
+
+  @@index([userId, effectiveAt])
+  @@index([householdId, effectiveAt])
+  @@index([settlementId])
+  @@index([settlementTransferId])
+}
+
+model Household {
+  id              String   @id @default(cuid())
+  name            String
+  currency        String
+  createdByUserId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  createdBy     User                  @relation("HouseholdCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  memberships   HouseholdMembership[]
+  invites       HouseholdInvite[]
+  splitVersions SplitRatioVersion[]
+  settlements   Settlement[]
+  transactions  Transaction[]
+}
+
+model HouseholdMembership {
+  id          String           @id @default(cuid())
+  householdId String
+  userId      String
+  status      MembershipStatus @default(active)
+  joinedAt    DateTime         @default(now())
+  leftAt      DateTime?
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, userId])
+  @@index([userId, status])
+}
+
+model HouseholdInvite {
+  id            String       @id @default(cuid())
+  householdId   String
+  inviterUserId String
+  inviteeUserId String
+  status        InviteStatus @default(pending)
+  createdAt     DateTime     @default(now())
+  respondedAt   DateTime?
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  inviter   User      @relation("InviteInviter", fields: [inviterUserId], references: [id], onDelete: Cascade)
+  invitee   User      @relation("InviteInvitee", fields: [inviteeUserId], references: [id], onDelete: Cascade)
+
+  @@index([inviteeUserId, status])
+  @@index([householdId, status])
+}
+
+model SplitRatioVersion {
+  id              String    @id @default(cuid())
+  householdId     String
+  effectiveFrom   DateTime
+  effectiveTo     DateTime?
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+
+  household Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy User              @relation("SplitRatioCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  shares    SplitRatioShare[]
+
+  @@index([householdId, effectiveFrom])
+}
+
+model SplitRatioShare {
+  id                  String @id @default(cuid())
+  splitRatioVersionId String
+  userId              String
+  shareBps            Int
+
+  version SplitRatioVersion @relation(fields: [splitRatioVersionId], references: [id], onDelete: Cascade)
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([splitRatioVersionId, userId])
+}
+
+model Settlement {
+  id                        String           @id @default(cuid())
+  householdId               String
+  yearMonth                 String
+  status                    SettlementStatus @default(active)
+  createdByUserId           String
+  createdAt                 DateTime         @default(now())
+  supersededBySettlementId  String?
+
+  household    Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy    User                @relation("SettlementCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  supersededBy Settlement?         @relation("SettlementSupersede", fields: [supersededBySettlementId], references: [id], onDelete: SetNull)
+  supersedes   Settlement[]        @relation("SettlementSupersede")
+  transfers    SettlementTransfer[]
+  transactions Transaction[]
+
+  @@index([householdId, yearMonth])
+  @@index([householdId, yearMonth, status])
+}
+
+model SettlementTransfer {
+  id           String @id @default(cuid())
+  settlementId String
+  fromUserId   String
+  toUserId     String
+  amountMinor  BigInt
+  currency     String
+
+  settlement   Settlement    @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  fromUser     User          @relation("TransferFrom", fields: [fromUserId], references: [id], onDelete: Restrict)
+  toUser       User          @relation("TransferTo", fields: [toUserId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
+
+  @@index([settlementId])
+}

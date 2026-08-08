@@ -1,0 +1,93 @@
+/**
+ * Trust-boundary sanitization for free-text fields (title, description, name).
+ * Strip/escape unsafe HTML and reject script payloads.
+ */
+
+const SCRIPT_PATTERN =
+  /<\s*script\b|javascript\s*:|on\w+\s*=|<\s*iframe\b|<\s*object\b|<\s*embed\b|<\s*link\b|<\s*meta\b|data\s*:\s*text\/html/i;
+
+const HTML_TAG_PATTERN = /<\/?[a-zA-Z][^>]*>/g;
+
+export class SanitizeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SanitizeError";
+  }
+}
+
+/** True if the text looks like an XSS / script injection attempt. */
+export function containsDangerousPayload(input: string): boolean {
+  return SCRIPT_PATTERN.test(input);
+}
+
+/** Strip HTML tags from text. */
+export function stripHtml(input: string): string {
+  return input.replace(HTML_TAG_PATTERN, "");
+}
+
+/** Escape HTML special characters for safe storage/display contexts. */
+export function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export type SanitizeTextOptions = {
+  /** Max length after trim; default 500 */
+  maxLength?: number;
+  /** If true (default), throw on script-like payloads instead of stripping */
+  rejectDangerous?: boolean;
+};
+
+/**
+ * Sanitize a user-facing text field at the API trust boundary.
+ * Trims, rejects dangerous payloads (by default), strips remaining tags, escapes entities.
+ */
+export function sanitizeText(input: string, options: SanitizeTextOptions = {}): string {
+  const maxLength = options.maxLength ?? 500;
+  const rejectDangerous = options.rejectDangerous ?? true;
+
+  if (typeof input !== "string") {
+    throw new SanitizeError("text must be a string");
+  }
+
+  const trimmed = input.trim();
+  if (trimmed.length === 0) {
+    throw new SanitizeError("text must not be empty");
+  }
+
+  if (rejectDangerous && containsDangerousPayload(trimmed)) {
+    throw new SanitizeError("text contains disallowed script or HTML payload");
+  }
+
+  const stripped = stripHtml(trimmed);
+  const escaped = escapeHtml(stripped);
+
+  if (escaped.length === 0) {
+    throw new SanitizeError("text must not be empty after sanitization");
+  }
+
+  if (escaped.length > maxLength) {
+    throw new SanitizeError(`text exceeds max length of ${maxLength}`);
+  }
+
+  return escaped;
+}
+
+/** Optional text: empty/undefined → undefined; otherwise sanitize. */
+export function sanitizeOptionalText(
+  input: string | null | undefined,
+  options: SanitizeTextOptions = {},
+): string | undefined {
+  if (input == null) {
+    return undefined;
+  }
+  const trimmed = input.trim();
+  if (trimmed.length === 0) {
+    return undefined;
+  }
+  return sanitizeText(trimmed, options);
+}

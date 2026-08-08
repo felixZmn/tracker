@@ -1,0 +1,80 @@
+export type ApiAccount = {
+  id: string;
+  name: string;
+  currency: string;
+  isDefault: boolean;
+};
+
+export type ApiCategory = {
+  id: string;
+  name: string;
+  kind: "income" | "expense";
+};
+
+export type ApiTransaction = {
+  id: string;
+  type: "income" | "expense" | "settlement";
+  title: string;
+  description: string | null;
+  amountMinor: string;
+  currency: string;
+  accountId: string;
+  categoryId: string;
+  effectiveAt: string;
+  householdId: string | null;
+  voidedAt: string | null;
+};
+
+export type ApiUser = {
+  id: string;
+  email: string;
+  displayName?: string;
+  currency: string | null;
+  currencyLocked: boolean;
+};
+
+export type ApiCashflow = {
+  yearMonth: string;
+  currency: string;
+  incomeTotalMinor: string;
+  expenseTotalMinor: string;
+  leftoverMinor: string;
+  incomes: { label: string; amountMinor: string }[];
+  expenses: { label: string; amountMinor: string }[];
+};
+
+export class ApiClientError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiClientError";
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code = data?.error?.code ?? "internal_error";
+    const message = data?.error?.message ?? "Request failed";
+    throw new ApiClientError(res.status, code, message);
+  }
+  return data as T;
+}

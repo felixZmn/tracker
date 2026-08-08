@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { prisma } from "@/src/server/db/prisma";
+import { createTestUser, cleanupUser } from "./helpers";
+import { createHousehold } from "@/src/server/services/household-service";
+import { createInvite, acceptInvite, equalShares } from "@/src/server/services/invite-service";
+import { createTransaction, updateTransaction } from "@/src/server/services/transaction-service";
+import { settleHouseholdMonth, getSettlement } from "@/src/server/services/settlement-service";
+import { removeHouseholdMember } from "@/src/server/services/membership-service";
+
+const userIds: string[] = [];
+
+afterEach(async () => {
+  for (const id of userIds.splice(0)) {
+    await cleanupUser(id);
+  }
+});
+
+describe("settlement", () => {
+  it("settles, stales on edit, re-settles; leave blocked while unsettled", async () => {
+    const a = await createTestUser("sa");
+    const b = await createTestUser("sb");
+    userIds.push(a.user.id, b.user.id);
+    const hh = await createHousehold(a.user.id, { name: "S", currency: "EUR" });
+    const invite = await createInvite(a.user.id, hh.id, b.user.email!);
+    await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
+
+    const yearMonth = "2026-08";
+    const tx = await createTransaction(a.user.id, {
+      type: "expense",
+      title: "Rent",
+      amountMinor: "10000",
+      accountId: a.account.id,
+      categoryId: a.expenseCat.id,
+      effectiveAt: "2026-08-10T12:00:00.000Z",
+      householdId: hh.id,
+    });
+
+    await expect(
+      removeHouseholdMember(a.user.id, hh.id, a.user.id),
+    ).rejects.toMatchObject({ code: "conflict" });
+
+    const settled = await settleHouseholdMonth(a.user.id, hh.id, yearMonth);
+    expect(settled.transfers.length).toBe(1);
+    expect(settled.transfers[0]?.amountMinor).toBe("5000");
+
+    await updateTransaction(a.user.id, tx.id, { title: "Rent updated" });
+    const stale = await getSettlement(a.user.id, hh.id, yearMonth);
+    expect(stale.status).toBe("stale");
+
+    const again = await settleHouseholdMonth(a.user.id, hh.id, yearMonth);
+    expect(again.status).toBe("active");
+
+    const settlementTxs = await prisma.transaction.findMany({
+      where: { settlementId: again.id, voidedAt: null },
+    });
+    expect(settlementTxs.length).toBe(2);
+  });
+
+  it("fails settle when member has no account", async () => {
+    const a = await createTestUser("sc");
+    const b = await createTestUser("sd");
+    userIds.push(a.user.id, b.user.id);
+    await prisma.transaction.deleteMany({ where: { userId: b.user.id } });
+    await prisma.account.deleteMany({ where: { userId: b.user.id } });
+
+    const hh = await createHousehold(a.user.id, { name: "NoAcc", currency: "EUR" });
+    const invite = await createInvite(a.user.id, hh.id, b.user.email!);
+    await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
+    await createTransaction(a.user.id, {
+      type: "expense",
+      title: "Groceries",
+      amountMinor: "2000",
+      accountId: a.account.id,
+      categoryId: a.expenseCat.id,
+      effectiveAt: "2026-08-05T12:00:00.000Z",
+      householdId: hh.id,
+    });
+
+    await expect(
+      settleHouseholdMonth(a.user.id, hh.id, "2026-08"),
+    ).rejects.toMatchObject({ code: "validation_error" });
+  });
+});
