@@ -37,7 +37,7 @@ export function EditTransactionDialog({
     setTitle(transaction.title);
     setDescription(transaction.description ?? "");
     setAccountId(transaction.accountId);
-    setCategoryId(transaction.categoryId);
+    setCategoryId(transaction.categoryId ?? "");
     setEffectiveAt(new Date(transaction.effectiveAt).toISOString().slice(0, 16));
     // Convert minor → major for editing (2-digit default display)
     try {
@@ -254,27 +254,53 @@ export function TransactionList({ items }: TransactionListProps) {
     );
   }
 
+  function isShared(tx: ApiTransaction): boolean {
+    return tx.type === "settlement" || tx.householdId != null;
+  }
+
+  function amountClass(tx: ApiTransaction): string {
+    if (tx.type === "transfer") return "text-muted";
+    if (tx.type === "income") return "text-success";
+    return "text-ink";
+  }
+
+  function amountPrefix(tx: ApiTransaction): string {
+    if (tx.type === "income") return "+";
+    if (tx.type === "transfer") return "−";
+    if (tx.type === "expense" || tx.type === "settlement") return "−";
+    return "";
+  }
+
   return (
     <>
       <ul className="divide-y divide-line">
         {items.map((tx) => (
           <li key={tx.id} className="flex items-center justify-between gap-4 py-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-ink">{tx.title}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-sm font-medium text-ink">{tx.title}</p>
+                {isShared(tx) ? (
+                  <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
+                    Shared
+                  </span>
+                ) : null}
+                {tx.type === "transfer" ? (
+                  <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+                    Transfer
+                  </span>
+                ) : null}
+              </div>
               <p className="text-xs text-muted">
-                {tx.type} · {new Date(tx.effectiveAt).toLocaleDateString()}
+                {tx.type === "transfer" ? "Transfer" : tx.type} ·{" "}
+                {new Date(tx.effectiveAt).toLocaleDateString()}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <span
-                className={`text-sm tabular-nums ${
-                  tx.type === "income" ? "text-success" : "text-ink"
-                }`}
-              >
-                {tx.type === "expense" ? "−" : "+"}
+              <span className={`text-sm tabular-nums ${amountClass(tx)}`}>
+                {amountPrefix(tx)}
                 {formatMoneyDisplay(tx.amountMinor, tx.currency)}
               </span>
-              {tx.type !== "settlement" ? (
+              {tx.type !== "settlement" && tx.type !== "transfer" ? (
                 <button
                   type="button"
                   className="text-xs text-accent hover:underline"

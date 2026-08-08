@@ -4,6 +4,8 @@ import Link from "next/link";
 
 type MonthSwitcherProps = {
   yearMonth: string;
+  /** Base path without query string, e.g. `/dashboard` or `/households/abc/dashboard` */
+  basePath?: string;
 };
 
 function shiftMonth(yearMonth: string, delta: number): string {
@@ -24,14 +26,14 @@ function labelFor(yearMonth: string): string {
   });
 }
 
-export function MonthSwitcher({ yearMonth }: MonthSwitcherProps) {
+export function MonthSwitcher({ yearMonth, basePath = "/dashboard" }: MonthSwitcherProps) {
   const prev = shiftMonth(yearMonth, -1);
   const next = shiftMonth(yearMonth, 1);
 
   return (
     <div className="flex items-center gap-3">
       <Link
-        href={`/dashboard?month=${prev}`}
+        href={`${basePath}?month=${prev}`}
         className="rounded-soft px-2.5 py-1.5 text-sm text-muted transition hover:bg-black/[0.04] hover:text-ink"
         aria-label="Previous month"
       >
@@ -41,7 +43,7 @@ export function MonthSwitcher({ yearMonth }: MonthSwitcherProps) {
         {labelFor(yearMonth)}
       </h1>
       <Link
-        href={`/dashboard?month=${next}`}
+        href={`${basePath}?month=${next}`}
         className="rounded-soft px-2.5 py-1.5 text-sm text-muted transition hover:bg-black/[0.04] hover:text-ink"
         aria-label="Next month"
       >

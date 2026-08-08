@@ -32,6 +32,17 @@ export default function SettingsPage() {
             </p>
           </Link>
         </li>
+        <li>
+          <Link
+            href="/settings/recurring"
+            className="block rounded-soft border border-line bg-surface px-4 py-4 transition hover:border-accent/30"
+          >
+            <span className="font-medium text-ink">Recurring transactions</span>
+            <p className="mt-1 text-sm text-muted">
+              Monthly income and expenses posted automatically on a calendar day.
+            </p>
+          </Link>
+        </li>
       </ul>
     </div>
   );

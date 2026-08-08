@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireUser } from "@/src/server/auth/session";
+import { requireHouseholdMember } from "@/src/server/auth/guards";
 import { jsonCreated } from "@/src/server/api/http";
 import { handleRouteError } from "@/src/server/api/errors";
 import { createInvite } from "@/src/server/services/invite-service";
@@ -13,16 +13,11 @@ export async function POST(
   ctx: { params: Promise<{ householdId: string }> },
 ) {
   try {
-    const user = await requireUser();
     const { householdId } = await ctx.params;
+    const { user } = await requireHouseholdMember(householdId);
     const body = BodySchema.parse(await request.json());
     const invite = await createInvite(user.id, householdId, body.email);
-    return jsonCreated({
-      id: invite.id,
-      householdId: invite.householdId,
-      inviteeUserId: invite.inviteeUserId,
-      status: invite.status,
-    });
+    return jsonCreated(invite);
   } catch (err) {
     return handleRouteError(err);
   }

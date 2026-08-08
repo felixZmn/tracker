@@ -53,7 +53,7 @@ export async function getCashflowOverview(
   const expenseByLabel = new Map<string, bigint>();
 
   for (const tx of txs) {
-    const label = tx.category.name;
+    const label = tx.category?.name ?? "Uncategorized";
     if (tx.type === "income") {
       incomeTotal += tx.amountMinor;
       incomeByLabel.set(label, (incomeByLabel.get(label) ?? 0n) + tx.amountMinor);

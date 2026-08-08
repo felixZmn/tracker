@@ -1,5 +1,8 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { HouseholdInvite } from "@prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
+import { sendMail } from "@/src/server/mail/transport";
 import {
   assertShareBpsTotal,
   getHouseholdForMember,
@@ -7,77 +10,52 @@ import {
 } from "@/src/server/services/household-service";
 import { SHARE_BPS_TOTAL } from "@/src/server/domain/split";
 
-export async function createInvite(
-  inviterUserId: string,
-  householdId: string,
-  email: string,
-) {
-  const household = await getHouseholdForMember(inviterUserId, householdId);
-  const normalized = email.trim().toLowerCase();
-  const invitee = await prisma.user.findFirst({
-    where: { email: { equals: normalized, mode: "insensitive" } },
-  });
-  if (!invitee) {
-    throw new ServiceError(
-      "not_found",
-      "Invitee must already be able to sign in via OIDC",
-    );
-  }
-  if (invitee.id === inviterUserId) {
-    throw new ServiceError("validation_error", "Cannot invite yourself");
-  }
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-  const existingMember = await prisma.householdMembership.findFirst({
-    where: { householdId, userId: invitee.id, status: "active" },
-  });
-  if (existingMember) {
-    throw new ServiceError("conflict", "User is already a household member");
-  }
-
-  const pending = await prisma.householdInvite.findFirst({
-    where: { householdId, inviteeUserId: invitee.id, status: "pending" },
-  });
-  if (pending) {
-    return pending;
-  }
-
-  return prisma.householdInvite.create({
-    data: {
-      householdId,
-      inviterUserId,
-      inviteeUserId: invitee.id,
-      status: "pending",
-    },
-  });
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
-export async function listPendingInvitesForUser(userId: string) {
-  return prisma.householdInvite.findMany({
-    where: { inviteeUserId: userId, status: "pending" },
-    include: { household: true },
-    orderBy: { createdAt: "desc" },
-  });
+function generateInviteToken(): string {
+  return randomBytes(32).toString("base64url");
 }
 
-export async function acceptInvite(
-  inviteeUserId: string,
-  inviteId: string,
-  shares: ShareBpsInput[],
-) {
-  const invite = await prisma.householdInvite.findUnique({
-    where: { id: inviteId },
-    include: { household: true },
-  });
-  if (!invite || invite.inviteeUserId !== inviteeUserId) {
-    throw new ServiceError("not_found", "Invite not found");
-  }
+function inviteBaseUrl(): string {
+  return (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+}
+
+function isInviteExpired(invite: HouseholdInvite): boolean {
+  return invite.expiresAt != null && invite.expiresAt.getTime() < Date.now();
+}
+
+function assertInviteUsable(invite: HouseholdInvite) {
   if (invite.status !== "pending") {
     throw new ServiceError("conflict", "Invite is not pending");
   }
+  if (isInviteExpired(invite)) {
+    throw new ServiceError("not_found", "Invite has expired");
+  }
+}
 
-  const invitee = await prisma.user.findUniqueOrThrow({
-    where: { id: inviteeUserId },
-  });
+async function assertInviteeEmailMatch(inviteeUserId: string, invite: HouseholdInvite) {
+  const invitee = await prisma.user.findUniqueOrThrow({ where: { id: inviteeUserId } });
+  if (!invitee.email) {
+    throw new ServiceError("validation_error", "Your account has no email on file");
+  }
+  if (invitee.email.toLowerCase() !== invite.inviteeEmail.toLowerCase()) {
+    throw new ServiceError("forbidden", "Invite email does not match your account");
+  }
+  return invitee;
+}
+
+async function acceptInviteCore(
+  inviteeUserId: string,
+  invite: HouseholdInvite & { household: { currency: string } },
+  shares: ShareBpsInput[],
+) {
+  assertInviteUsable(invite);
+  const invitee = await assertInviteeEmailMatch(inviteeUserId, invite);
+
   if (!invitee.currency || invitee.currency !== invite.household.currency) {
     throw new ServiceError(
       "conflict",
@@ -98,7 +76,10 @@ export async function acceptInvite(
       where: { householdId: invite.householdId, status: "active" },
     });
     const expected = new Set([...active.map((m) => m.userId), inviteeUserId]);
-    if (shareUserIds.size !== expected.size || [...expected].some((id) => !shareUserIds.has(id))) {
+    if (
+      shareUserIds.size !== expected.size ||
+      [...expected].some((id) => !shareUserIds.has(id))
+    ) {
       throw new ServiceError(
         "validation_error",
         "Shares must include exactly all members after accept",
@@ -106,8 +87,12 @@ export async function acceptInvite(
     }
 
     await tx.householdInvite.update({
-      where: { id: inviteId },
-      data: { status: "accepted", respondedAt: now },
+      where: { id: invite.id },
+      data: {
+        status: "accepted",
+        respondedAt: now,
+        inviteeUserId,
+      },
     });
 
     await tx.householdMembership.upsert({
@@ -149,13 +134,182 @@ export async function acceptInvite(
       },
     });
 
-    return { inviteId, householdId: invite.householdId, splitRatioVersionId: version.id };
+    return {
+      inviteId: invite.id,
+      householdId: invite.householdId,
+      splitRatioVersionId: version.id,
+    };
   });
+}
+
+export async function createInvite(
+  inviterUserId: string,
+  householdId: string,
+  email: string,
+) {
+  const household = await getHouseholdForMember(inviterUserId, householdId);
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) {
+    throw new ServiceError("validation_error", "Email is required");
+  }
+
+  const inviter = await prisma.user.findUniqueOrThrow({ where: { id: inviterUserId } });
+  if (inviter.email?.toLowerCase() === normalized) {
+    throw new ServiceError("validation_error", "Cannot invite yourself");
+  }
+
+  const invitee = await prisma.user.findFirst({
+    where: { email: { equals: normalized, mode: "insensitive" } },
+  });
+
+  if (invitee) {
+    const existingMember = await prisma.householdMembership.findFirst({
+      where: { householdId, userId: invitee.id, status: "active" },
+    });
+    if (existingMember) {
+      throw new ServiceError("conflict", "User is already a household member");
+    }
+  }
+
+  const pending = await prisma.householdInvite.findFirst({
+    where: {
+      householdId,
+      inviteeEmail: normalized,
+      status: "pending",
+    },
+  });
+  if (pending && !isInviteExpired(pending)) {
+    return serializeInvite(pending);
+  }
+
+  const rawToken = generateInviteToken();
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+
+  const invite = await prisma.householdInvite.create({
+    data: {
+      householdId,
+      inviterUserId,
+      inviteeEmail: normalized,
+      inviteeUserId: invitee?.id ?? null,
+      tokenHash,
+      expiresAt,
+      status: "pending",
+      emailLastStatus: "pending",
+    },
+  });
+
+  const link = `${inviteBaseUrl()}/invites/${rawToken}`;
+  const mailResult = await sendMail({
+    to: normalized,
+    subject: `You're invited to join ${household.name} on Tracker`,
+    text: `You've been invited to join the household "${household.name}". Open this link to accept (expires in 7 days): ${link}`,
+    html: `<p>You've been invited to join the household <strong>${household.name}</strong>.</p><p><a href="${link}">Accept invitation</a></p><p>This link expires in 7 days.</p>`,
+  });
+
+  await prisma.householdInvite.update({
+    where: { id: invite.id },
+    data: {
+      emailLastStatus: mailResult.status,
+      emailLastError: mailResult.error ?? null,
+    },
+  });
+
+  return serializeInvite(
+    await prisma.householdInvite.findUniqueOrThrow({ where: { id: invite.id } }),
+  );
+}
+
+export async function getInviteByToken(rawToken: string) {
+  const tokenHash = hashToken(rawToken);
+  const invite = await prisma.householdInvite.findUnique({
+    where: { tokenHash },
+    include: { household: true },
+  });
+  if (!invite) {
+    throw new ServiceError("not_found", "Invite not found");
+  }
+  if (isInviteExpired(invite)) {
+    throw new ServiceError("not_found", "Invite has expired");
+  }
+  if (invite.status !== "pending") {
+    throw new ServiceError("conflict", "Invite is not pending");
+  }
+  return serializeInvite(invite);
+}
+
+export async function acceptInviteByToken(
+  inviteeUserId: string,
+  rawToken: string,
+  shares: ShareBpsInput[],
+) {
+  const tokenHash = hashToken(rawToken);
+  const invite = await prisma.householdInvite.findUnique({
+    where: { tokenHash },
+    include: { household: true },
+  });
+  if (!invite) {
+    throw new ServiceError("not_found", "Invite not found");
+  }
+  return acceptInviteCore(inviteeUserId, invite, shares);
+}
+
+export async function listPendingInvitesForUser(userId: string) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const email = user.email?.toLowerCase();
+
+  return prisma.householdInvite.findMany({
+    where: {
+      status: "pending",
+      OR: [
+        { inviteeUserId: userId },
+        ...(email ? [{ inviteeEmail: email }] : []),
+      ],
+    },
+    include: { household: true },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function acceptInvite(
+  inviteeUserId: string,
+  inviteId: string,
+  shares: ShareBpsInput[],
+) {
+  const invite = await prisma.householdInvite.findUnique({
+    where: { id: inviteId },
+    include: { household: true },
+  });
+  if (!invite) {
+    throw new ServiceError("not_found", "Invite not found");
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: inviteeUserId } });
+  const emailMatch =
+    user.email != null &&
+    user.email.toLowerCase() === invite.inviteeEmail.toLowerCase();
+  const userIdMatch = invite.inviteeUserId === inviteeUserId;
+
+  if (!userIdMatch && !emailMatch) {
+    throw new ServiceError("not_found", "Invite not found");
+  }
+
+  return acceptInviteCore(inviteeUserId, invite, shares);
 }
 
 export async function declineInvite(inviteeUserId: string, inviteId: string) {
   const invite = await prisma.householdInvite.findUnique({ where: { id: inviteId } });
-  if (!invite || invite.inviteeUserId !== inviteeUserId) {
+  if (!invite) {
+    throw new ServiceError("not_found", "Invite not found");
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: inviteeUserId } });
+  const emailMatch =
+    user.email != null &&
+    user.email.toLowerCase() === invite.inviteeEmail.toLowerCase();
+  const userIdMatch = invite.inviteeUserId === inviteeUserId;
+
+  if (!userIdMatch && !emailMatch) {
     throw new ServiceError("not_found", "Invite not found");
   }
   if (invite.status !== "pending") {
@@ -165,6 +319,18 @@ export async function declineInvite(inviteeUserId: string, inviteId: string) {
     where: { id: inviteId },
     data: { status: "declined", respondedAt: new Date() },
   });
+}
+
+export function serializeInvite(invite: HouseholdInvite) {
+  return {
+    id: invite.id,
+    householdId: invite.householdId,
+    inviteeEmail: invite.inviteeEmail,
+    inviteeUserId: invite.inviteeUserId,
+    status: invite.status,
+    expiresAt: invite.expiresAt?.toISOString() ?? null,
+    emailLastStatus: invite.emailLastStatus,
+  };
 }
 
 /** Helper for tests: accept with equal split across members including invitee. */

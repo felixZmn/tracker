@@ -16,6 +16,7 @@ enum TransactionType {
   income
   expense
   settlement
+  transfer
 }
 
 enum MembershipStatus {
@@ -34,6 +35,13 @@ enum SettlementStatus {
   active
   stale
   voided
+}
+
+enum EmailDeliveryStatus {
+  pending
+  sent
+  failed
+  logged
 }
 
 model User {
@@ -58,22 +66,26 @@ model User {
   settlementsCreated      Settlement[]           @relation("SettlementCreator")
   settlementTransfersFrom SettlementTransfer[]   @relation("TransferFrom")
   settlementTransfersTo   SettlementTransfer[]   @relation("TransferTo")
+  recurringDefinitions    RecurringDefinition[]
 
   @@index([email])
 }
 
 model Account {
-  id         String    @id @default(cuid())
-  userId     String
-  name       String
-  currency   String
-  isDefault  Boolean   @default(false)
-  archivedAt DateTime?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id                   String    @id @default(cuid())
+  userId               String
+  name                 String
+  currency             String
+  isDefault            Boolean   @default(false)
+  openingBalanceMinor  BigInt    @default(0)
+  archivedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]         @relation("TxAccount")
+  transferDestinations  Transaction[]         @relation("TxTransferTo")
+  recurringDefinitions  RecurringDefinition[]
 
   @@index([userId])
   @@index([userId, isDefault])
@@ -88,8 +100,9 @@ model Category {
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions         Transaction[]
+  recurringDefinitions RecurringDefinition[]
 
   @@index([userId])
 }
@@ -98,7 +111,7 @@ model Transaction {
   id                    String          @id @default(cuid())
   userId                String
   accountId             String
-  categoryId            String
+  categoryId            String?
   type                  TransactionType
   title                 String
   description           String?
@@ -109,21 +122,25 @@ model Transaction {
   splitOverride         Json?
   settlementId          String?
   settlementTransferId  String?
+  transferToAccountId   String?
   voidedAt              DateTime?
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account            Account            @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category           Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  household          Household?         @relation(fields: [householdId], references: [id], onDelete: SetNull)
-  settlement         Settlement?        @relation(fields: [settlementId], references: [id], onDelete: SetNull)
-  settlementTransfer SettlementTransfer? @relation(fields: [settlementTransferId], references: [id], onDelete: SetNull)
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account              Account              @relation("TxAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  transferToAccount    Account?             @relation("TxTransferTo", fields: [transferToAccountId], references: [id], onDelete: Restrict)
+  category             Category?            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  household            Household?           @relation(fields: [householdId], references: [id], onDelete: SetNull)
+  settlement           Settlement?          @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  settlementTransfer   SettlementTransfer?  @relation(fields: [settlementTransferId], references: [id], onDelete: SetNull)
+  recurringOccurrence  RecurringOccurrence?
 
   @@index([userId, effectiveAt])
   @@index([householdId, effectiveAt])
   @@index([settlementId])
   @@index([settlementTransferId])
+  @@index([transferToAccountId])
 }
 
 model Household {
@@ -134,12 +151,13 @@ model Household {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  createdBy     User                  @relation("HouseholdCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  memberships   HouseholdMembership[]
-  invites       HouseholdInvite[]
-  splitVersions SplitRatioVersion[]
-  settlements   Settlement[]
-  transactions  Transaction[]
+  createdBy            User                  @relation("HouseholdCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  memberships          HouseholdMembership[]
+  invites              HouseholdInvite[]
+  splitVersions        SplitRatioVersion[]
+  settlements          Settlement[]
+  transactions         Transaction[]
+  recurringDefinitions RecurringDefinition[]
 }
 
 model HouseholdMembership {
@@ -158,19 +176,25 @@ model HouseholdMembership {
 }
 
 model HouseholdInvite {
-  id            String       @id @default(cuid())
-  householdId   String
-  inviterUserId String
-  inviteeUserId String
-  status        InviteStatus @default(pending)
-  createdAt     DateTime     @default(now())
-  respondedAt   DateTime?
+  id              String               @id @default(cuid())
+  householdId     String
+  inviterUserId   String
+  inviteeUserId   String?
+  inviteeEmail    String
+  tokenHash       String?              @unique
+  expiresAt       DateTime?
+  emailLastStatus EmailDeliveryStatus  @default(pending)
+  emailLastError  String?
+  status          InviteStatus         @default(pending)
+  createdAt       DateTime             @default(now())
+  respondedAt     DateTime?
 
   household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   inviter   User      @relation("InviteInviter", fields: [inviterUserId], references: [id], onDelete: Cascade)
-  invitee   User      @relation("InviteInvitee", fields: [inviteeUserId], references: [id], onDelete: Cascade)
+  invitee   User?     @relation("InviteInvitee", fields: [inviteeUserId], references: [id], onDelete: Cascade)
 
   @@index([inviteeUserId, status])
+  @@index([inviteeEmail, status])
   @@index([householdId, status])
 }
 
@@ -210,10 +234,10 @@ model Settlement {
   createdAt                 DateTime         @default(now())
   supersededBySettlementId  String?
 
-  household    Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  createdBy    User                @relation("SettlementCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  supersededBy Settlement?         @relation("SettlementSupersede", fields: [supersededBySettlementId], references: [id], onDelete: SetNull)
-  supersedes   Settlement[]        @relation("SettlementSupersede")
+  household    Household            @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  createdBy    User                 @relation("SettlementCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  supersededBy Settlement?          @relation("SettlementSupersede", fields: [supersededBySettlementId], references: [id], onDelete: SetNull)
+  supersedes   Settlement[]         @relation("SettlementSupersede")
   transfers    SettlementTransfer[]
   transactions Transaction[]
 
@@ -235,4 +259,46 @@ model SettlementTransfer {
   transactions Transaction[]
 
   @@index([settlementId])
+}
+
+model RecurringDefinition {
+  id            String        @id @default(cuid())
+  userId        String
+  kind          CategoryKind
+  title         String
+  description   String?
+  amountMinor   BigInt
+  currency      String
+  accountId     String
+  categoryId    String
+  householdId   String?
+  splitOverride Json?
+  dayOfMonth    Int
+  active        Boolean       @default(true)
+  deletedAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account     Account               @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  category    Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  household   Household?            @relation(fields: [householdId], references: [id], onDelete: SetNull)
+  occurrences RecurringOccurrence[]
+
+  @@index([userId, active])
+  @@index([householdId])
+}
+
+model RecurringOccurrence {
+  id            String   @id @default(cuid())
+  definitionId  String
+  yearMonth     String
+  transactionId String   @unique
+  generatedAt   DateTime @default(now())
+
+  definition  RecurringDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  transaction Transaction         @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@unique([definitionId, yearMonth])
+  @@index([yearMonth])
 }

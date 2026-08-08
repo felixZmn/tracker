@@ -3,6 +3,8 @@ export type ApiAccount = {
   name: string;
   currency: string;
   isDefault: boolean;
+  openingBalanceMinor?: string;
+  currentBalanceMinor?: string;
 };
 
 export type ApiCategory = {
@@ -13,13 +15,14 @@ export type ApiCategory = {
 
 export type ApiTransaction = {
   id: string;
-  type: "income" | "expense" | "settlement";
+  type: "income" | "expense" | "settlement" | "transfer";
   title: string;
   description: string | null;
   amountMinor: string;
   currency: string;
   accountId: string;
-  categoryId: string;
+  categoryId: string | null;
+  transferToAccountId?: string | null;
   effectiveAt: string;
   householdId: string | null;
   voidedAt: string | null;
@@ -31,6 +34,20 @@ export type ApiUser = {
   displayName?: string;
   currency: string | null;
   currencyLocked: boolean;
+};
+
+export type ApiRecurringDefinition = {
+  id: string;
+  kind: "income" | "expense";
+  title: string;
+  description: string | null;
+  amountMinor: string;
+  currency: string;
+  accountId: string;
+  categoryId: string;
+  householdId: string | null;
+  dayOfMonth: number;
+  active: boolean;
 };
 
 export type ApiCashflow = {

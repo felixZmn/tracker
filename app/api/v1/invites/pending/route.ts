@@ -1,7 +1,7 @@
 import { requireUser } from "@/src/server/auth/session";
 import { jsonOk } from "@/src/server/api/http";
 import { handleRouteError } from "@/src/server/api/errors";
-import { listPendingInvitesForUser } from "@/src/server/services/invite-service";
+import { listPendingInvitesForUser, serializeInvite } from "@/src/server/services/invite-service";
 
 export async function GET() {
   try {
@@ -9,10 +9,7 @@ export async function GET() {
     const items = await listPendingInvitesForUser(user.id);
     return jsonOk({
       items: items.map((i) => ({
-        id: i.id,
-        householdId: i.householdId,
-        inviteeUserId: i.inviteeUserId,
-        status: i.status,
+        ...serializeInvite(i),
         household: {
           name: i.household.name,
           currency: i.household.currency,

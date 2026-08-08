@@ -45,12 +45,15 @@ describe("households", () => {
     expect(hhB.id).toBe(hh.id);
   });
 
-  it("rejects invite for unknown email", async () => {
+  it("allows invite for unknown email with expiry and token", async () => {
     const a = await createTestUser("hd");
     userIds.push(a.user.id);
     const hh = await createHousehold(a.user.id, { name: "Solo", currency: "EUR" });
-    await expect(
-      createInvite(a.user.id, hh.id, "nobody@example.com"),
-    ).rejects.toMatchObject({ code: "not_found" });
+    const invite = await createInvite(a.user.id, hh.id, "nobody@example.com");
+    expect(invite.status).toBe("pending");
+    expect(invite.inviteeUserId).toBeNull();
+    expect(invite.inviteeEmail).toBe("nobody@example.com");
+    expect(invite.expiresAt).toBeTruthy();
+    expect(["sent", "logged", "pending", "failed"]).toContain(invite.emailLastStatus);
   });
 });

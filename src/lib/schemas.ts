@@ -17,6 +17,28 @@ export const CurrencyCodeSchema = z
   .regex(/^[A-Za-z]{3}$/, "currency must be ISO 4217")
   .transform((c) => c.toUpperCase());
 
+/** Positive integer minor units (transfers, recurring amounts). */
+export const PositiveMoneyMinorSchema = z
+  .union([z.string().regex(/^[1-9]\d*$/), z.number().int().positive()])
+  .transform((v) => BigInt(v));
+
+/** Calendar day of month for monthly recurrence (1–31). */
+export const DayOfMonthSchema = z.number().int().min(1).max(31);
+
+export const TransferCreateSchema = z
+  .object({
+    fromAccountId: z.string().min(1),
+    toAccountId: z.string().min(1),
+    amountMinor: PositiveMoneyMinorSchema,
+    title: z.string().min(1).max(200),
+    description: z.string().max(2000).optional().nullable(),
+    effectiveAt: z.string().datetime(),
+  })
+  .refine((v) => v.fromAccountId !== v.toAccountId, {
+    message: "fromAccountId and toAccountId must differ",
+  });
+
 export type MoneyMinor = z.infer<typeof MoneyMinorSchema>;
 export type YearMonth = z.infer<typeof YearMonthSchema>;
 export type CurrencyCode = z.infer<typeof CurrencyCodeSchema>;
+export type TransferCreate = z.infer<typeof TransferCreateSchema>;

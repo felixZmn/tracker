@@ -1,31 +1,61 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import {
   sankey as d3Sankey,
   sankeyLinkHorizontal,
-  type SankeyGraph,
   type SankeyLink,
   type SankeyNode,
 } from "d3-sankey";
 import { formatMoneyDisplay } from "@/src/lib/format-money";
 import type { ApiCashflow } from "@/src/lib/api-client";
+import {
+  buildSankeyModel,
+  CHART_HEIGHT,
+  CHART_WIDTH,
+  LABEL_PAD,
+  type SankeyNodeKind,
+} from "@/src/lib/sankey-layout";
 
 type CashflowSankeyProps = {
   data: ApiCashflow;
 };
 
-type NodeExtra = { name: string; kind: "income" | "hub" | "expense" | "leftover" };
+type NodeExtra = { id: string; name: string; kind: SankeyNodeKind };
 type LinkExtra = { value: number };
 
 type N = SankeyNode<NodeExtra, LinkExtra>;
 type L = SankeyLink<NodeExtra, LinkExtra>;
 
-export function CashflowSankey({ data }: CashflowSankeyProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const width = 720;
-  const height = 320;
+function nodeFill(kind: SankeyNodeKind): string {
+  switch (kind) {
+    case "hub":
+      return "#0071e3";
+    case "leftover":
+      return "#248a3d";
+    case "shortfall":
+      return "#bf4800";
+    case "expense":
+      return "#d70015";
+    default:
+      return "#1d1d1f";
+  }
+}
 
+function linkStroke(targetKind: SankeyNodeKind): string {
+  switch (targetKind) {
+    case "leftover":
+      return "rgba(36, 138, 61, 0.35)";
+    case "shortfall":
+      return "rgba(191, 72, 0, 0.35)";
+    case "expense":
+      return "rgba(215, 0, 21, 0.22)";
+    default:
+      return "rgba(0, 113, 227, 0.28)";
+  }
+}
+
+export function CashflowSankey({ data }: CashflowSankeyProps) {
   const isEmpty =
     data.incomes.length === 0 &&
     data.expenses.length === 0 &&
@@ -35,57 +65,48 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
   const graph = useMemo(() => {
     if (isEmpty) return null;
 
-    const nodes: NodeExtra[] = [];
-    const links: { source: number; target: number; value: number }[] = [];
-
-    const hubIndex = 0;
-    nodes.push({ name: "Cashflow", kind: "hub" });
-
-    data.incomes.forEach((n) => {
-      const idx = nodes.length;
-      nodes.push({ name: n.label, kind: "income" });
-      const v = Number(n.amountMinor);
-      if (v > 0) links.push({ source: idx, target: hubIndex, value: v });
+    const model = buildSankeyModel({
+      incomes: data.incomes,
+      expenses: data.expenses,
+      leftoverMinor: data.leftoverMinor,
     });
+    if (!model) return null;
 
-    data.expenses.forEach((n) => {
-      const idx = nodes.length;
-      nodes.push({ name: n.label, kind: "expense" });
-      const v = Number(n.amountMinor);
-      if (v > 0) links.push({ source: hubIndex, target: idx, value: v });
-    });
+    // When nodeId is set, d3-sankey resolves link source/target by that id
+    // (string), not by array index — mixing the two throws "missing: N".
+    const nodes: NodeExtra[] = model.nodes.map((node) => ({
+      id: node.id,
+      name: node.name,
+      kind: node.kind,
+    }));
+    const links = model.links
+      .filter((link) => link.value > 0)
+      .map((link) => ({
+        source: link.sourceId,
+        target: link.targetId,
+        value: link.value,
+      }));
 
-    const leftover = BigInt(data.leftoverMinor);
-    if (leftover > 0n) {
-      const idx = nodes.length;
-      nodes.push({ name: "Leftover", kind: "leftover" });
-      links.push({ source: hubIndex, target: idx, value: Number(leftover) });
-    } else if (leftover < 0n && data.incomes.length === 0) {
-      // Deficit-only month: show expenses without income inflow if needed
-    }
-
-    // If no links (all zero), skip layout
     if (links.length === 0) return null;
 
     const layout = d3Sankey<NodeExtra, LinkExtra>()
       .nodeWidth(14)
       .nodePadding(18)
+      .nodeId((node) => node.id)
       .extent([
-        [12, 12],
-        [width - 12, height - 12],
+        [LABEL_PAD, 12],
+        [CHART_WIDTH - LABEL_PAD, CHART_HEIGHT - 12],
       ]);
 
-    const built: SankeyGraph<NodeExtra, LinkExtra> = layout({
-      nodes: nodes.map((d) => ({ ...d })),
-      links: links.map((d) => ({ ...d })),
-    });
-
-    return built;
+    try {
+      return layout({
+        nodes: nodes.map((d) => ({ ...d })),
+        links: links.map((d) => ({ ...d })),
+      });
+    } catch {
+      return null;
+    }
   }, [data, isEmpty]);
-
-  useEffect(() => {
-    // Trigger paint when graph changes (SVG driven by React below).
-  }, [graph]);
 
   if (isEmpty || !graph) {
     return (
@@ -102,12 +123,12 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
   }
 
   const path = sankeyLinkHorizontal();
+  const leftoverNegative = BigInt(data.leftoverMinor) < 0n;
 
   return (
     <div className="overflow-x-auto rounded-soft border border-line bg-surface/80 p-3 shadow-soft">
       <svg
-        ref={svgRef}
-        viewBox={`0 0 ${width} ${height}`}
+        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
         className="h-auto w-full min-w-[480px]"
         role="img"
         aria-label={`Cashflow Sankey for ${data.yearMonth}`}
@@ -115,18 +136,13 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
         <g>
           {(graph.links as L[]).map((link, i) => {
             const d = path(link as never) ?? "";
+            const targetKind = (link.target as N).kind;
             return (
               <path
                 key={i}
                 d={d}
                 fill="none"
-                stroke={
-                  (link.target as N).kind === "leftover"
-                    ? "rgba(36, 138, 61, 0.35)"
-                    : (link.target as N).kind === "expense"
-                      ? "rgba(215, 0, 21, 0.22)"
-                      : "rgba(0, 113, 227, 0.28)"
-                }
+                stroke={linkStroke(targetKind)}
                 strokeWidth={Math.max(1, link.width ?? 1)}
               />
             );
@@ -138,16 +154,10 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
             const x1 = node.x1 ?? 0;
             const y0 = node.y0 ?? 0;
             const y1 = node.y1 ?? 0;
-            const labelX = node.kind === "income" ? x0 - 6 : x1 + 6;
-            const anchor = node.kind === "income" ? "end" : "start";
-            const fill =
-              node.kind === "hub"
-                ? "#0071e3"
-                : node.kind === "leftover"
-                  ? "#248a3d"
-                  : node.kind === "expense"
-                    ? "#d70015"
-                    : "#1d1d1f";
+            const labelX =
+              node.kind === "income" ? x0 - 6 : node.kind === "hub" ? (x0 + x1) / 2 : x1 + 6;
+            const anchor =
+              node.kind === "income" ? "end" : node.kind === "hub" ? "middle" : "start";
             return (
               <g key={i}>
                 <rect
@@ -155,19 +165,21 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
                   y={y0}
                   width={Math.max(1, x1 - x0)}
                   height={Math.max(1, y1 - y0)}
-                  fill={fill}
+                  fill={nodeFill(node.kind)}
                   rx={2}
                 />
-                <text
-                  x={labelX}
-                  y={(y0 + y1) / 2}
-                  dy="0.35em"
-                  textAnchor={anchor}
-                  className="fill-ink"
-                  style={{ fontSize: 11 }}
-                >
-                  {node.name}
-                </text>
+                {node.kind !== "hub" ? (
+                  <text
+                    x={labelX}
+                    y={(y0 + y1) / 2}
+                    dy="0.35em"
+                    textAnchor={anchor}
+                    className="fill-ink"
+                    style={{ fontSize: 11 }}
+                  >
+                    {node.name}
+                  </text>
+                ) : null}
               </g>
             );
           })}
@@ -187,8 +199,8 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
           </strong>
         </span>
         <span>
-          Leftover{" "}
-          <strong className="text-ink">
+          {leftoverNegative ? "Shortfall" : "Leftover"}{" "}
+          <strong className={leftoverNegative ? "text-[#bf4800]" : "text-ink"}>
             {formatMoneyDisplay(data.leftoverMinor, data.currency)}
           </strong>
         </span>

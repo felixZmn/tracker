@@ -164,6 +164,12 @@ export function HouseholdPanel() {
                   <p className="text-sm text-muted">{h.currency}</p>
                 </div>
                 <div className="flex gap-2">
+                  <Link
+                    href={`/households/${h.id}/dashboard`}
+                    className="text-sm text-accent"
+                  >
+                    Dashboard
+                  </Link>
                   <button
                     type="button"
                     className="text-sm text-accent"

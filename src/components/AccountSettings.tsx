@@ -3,12 +3,140 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, type ApiAccount } from "@/src/lib/api-client";
+import { formatMoneyDisplay } from "@/src/lib/format-money";
 
 type AccountSettingsProps = {
   initialAccounts: ApiAccount[];
   currency: string | null;
   currencyLocked: boolean;
 };
+
+function minorToMajorInput(amountMinor: string | undefined): string {
+  if (!amountMinor) return "0.00";
+  try {
+    const minor = BigInt(amountMinor);
+    const negative = minor < 0n;
+    const abs = negative ? -minor : minor;
+    const whole = abs / 100n;
+    const frac = (abs % 100n).toString().padStart(2, "0");
+    return `${negative ? "-" : ""}${whole}.${frac}`;
+  } catch {
+    return "0.00";
+  }
+}
+
+function majorToMinorString(major: string): string {
+  const trimmed = major.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    throw new Error("Enter a valid amount");
+  }
+  const negative = trimmed.startsWith("-");
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const [whole, frac = ""] = unsigned.split(".");
+  if (frac.length > 2) throw new Error("Too many decimal places");
+  const padded = frac.padEnd(2, "0");
+  const combined = `${whole}${padded}`.replace(/^0+(?=\d)/, "") || "0";
+  return negative ? `-${combined}` : combined;
+}
+
+type AccountRowProps = {
+  account: ApiAccount;
+  pending: boolean;
+  onUpdated: () => void;
+  onSetDefault: (accountId: string) => void;
+};
+
+function AccountRow({ account, pending, onUpdated, onSetDefault }: AccountRowProps) {
+  const [editing, setEditing] = useState(false);
+  const [openingMajor, setOpeningMajor] = useState(
+    minorToMajorInput(account.openingBalanceMinor),
+  );
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  function onSaveOpening(e: React.FormEvent) {
+    e.preventDefault();
+    setRowError(null);
+    startTransition(async () => {
+      try {
+        await apiFetch(`/api/v1/accounts/${account.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            openingBalanceMinor: majorToMinorString(openingMajor),
+          }),
+        });
+        setEditing(false);
+        onUpdated();
+      } catch (err) {
+        setRowError(err instanceof Error ? err.message : "Could not save");
+      }
+    });
+  }
+
+  return (
+    <li className="py-3 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-medium text-ink">{account.name}</p>
+          <p className="text-xs text-muted">
+            {account.currency}
+            {account.isDefault ? " · default" : ""}
+            {account.currentBalanceMinor != null
+              ? ` · ${formatMoneyDisplay(account.currentBalanceMinor, account.currency)}`
+              : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          {!account.isDefault ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onSetDefault(account.id)}
+              className="text-xs text-accent hover:underline"
+            >
+              Make default
+            </button>
+          ) : (
+            <span className="text-xs text-muted">Default</span>
+          )}
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setEditing((v) => !v)}
+            className="text-xs text-accent hover:underline"
+          >
+            {editing ? "Cancel" : "Opening balance"}
+          </button>
+        </div>
+      </div>
+      {editing ? (
+        <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={onSaveOpening}>
+          <label className="block grow">
+            <span className="text-xs font-medium text-muted">Opening balance</span>
+            <input
+              inputMode="decimal"
+              value={openingMajor}
+              onChange={(e) => setOpeningMajor(e.target.value)}
+              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-1.5 text-sm outline-none focus:border-accent"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-soft bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+          >
+            Save
+          </button>
+          {rowError ? (
+            <p className="w-full text-xs text-danger" role="alert">
+              {rowError}
+            </p>
+          ) : null}
+        </form>
+      ) : null}
+    </li>
+  );
+}
 
 export function AccountSettings({
   initialAccounts,
@@ -123,34 +251,17 @@ export function AccountSettings({
           Accounts
         </h2>
         <p className="mt-1 text-sm text-muted">
-          Settlement posts to your default account.
+          Opening balance can be negative (e.g. credit card). Settlement posts to your default account.
         </p>
         <ul className="mt-4 divide-y divide-line">
           {accounts.map((a) => (
-            <li
+            <AccountRow
               key={a.id}
-              className="flex items-center justify-between gap-3 py-3 text-sm"
-            >
-              <div>
-                <p className="font-medium text-ink">{a.name}</p>
-                <p className="text-xs text-muted">
-                  {a.currency}
-                  {a.isDefault ? " · default" : ""}
-                </p>
-              </div>
-              {!a.isDefault ? (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => onSetDefault(a.id)}
-                  className="text-xs text-accent hover:underline"
-                >
-                  Make default
-                </button>
-              ) : (
-                <span className="text-xs text-muted">Default</span>
-              )}
-            </li>
+              account={a}
+              pending={pending}
+              onUpdated={refreshAccounts}
+              onSetDefault={onSetDefault}
+            />
           ))}
           {accounts.length === 0 ? (
             <li className="py-3 text-sm text-muted">No accounts yet.</li>

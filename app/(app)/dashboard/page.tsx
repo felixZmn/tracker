@@ -10,6 +10,7 @@ import { MonthSwitcher } from "@/src/components/MonthSwitcher";
 import { CashflowSankey } from "@/src/components/CashflowSankey";
 import { TransactionList } from "@/src/components/TransactionList";
 import { SetupBanner } from "@/src/components/SetupBanner";
+import { DashboardExtras } from "@/src/components/DashboardExtras";
 
 type SearchParams = Promise<{ month?: string }>;
 
@@ -43,9 +44,11 @@ export default async function DashboardPage({
       <div className="mb-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <MonthSwitcher yearMonth={yearMonth} />
         <p className="text-sm text-muted">
-          Overview uses UTC calendar months.
+          Balances are live; charts use UTC calendar months.
         </p>
       </div>
+
+      <DashboardExtras yearMonth={yearMonth} />
 
       <section className="mb-10">
         <CashflowSankey data={cashflow} />

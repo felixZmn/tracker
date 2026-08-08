@@ -20,12 +20,18 @@ export function serializeUser(user: User) {
   };
 }
 
-export function serializeAccount(account: Account) {
+export function serializeAccount(
+  account: Account & { currentBalanceMinor?: bigint },
+) {
   return {
     id: account.id,
     name: account.name,
     currency: account.currency,
     isDefault: account.isDefault,
+    openingBalanceMinor: moneyToString(account.openingBalanceMinor),
+    ...(account.currentBalanceMinor !== undefined
+      ? { currentBalanceMinor: moneyToString(account.currentBalanceMinor) }
+      : {}),
   };
 }
 
@@ -46,6 +52,7 @@ export function serializeTransaction(tx: Transaction) {
     amountMinor: moneyToString(tx.amountMinor),
     currency: tx.currency,
     accountId: tx.accountId,
+    transferToAccountId: tx.transferToAccountId,
     categoryId: tx.categoryId,
     effectiveAt: tx.effectiveAt.toISOString(),
     householdId: tx.householdId,

@@ -6,6 +6,7 @@ import { assertPositiveMinor } from "@/src/server/domain/money";
 import { assertSharesSumToTotal } from "@/src/server/domain/split";
 import { MoneyMinorSchema, YearMonthSchema } from "@/src/lib/schemas";
 import { utcMonthRange } from "@/src/server/api/serialize";
+import { voidTransfer } from "@/src/server/services/transfer-service";
 
 export type SplitShareInput = { userId: string; shareBps: number };
 
@@ -220,6 +221,9 @@ export async function updateTransaction(
     if (existing.type === "settlement") {
       throw new ServiceError("conflict", "Settlement transactions cannot be edited");
     }
+    if (existing.type === "transfer") {
+      throw new ServiceError("conflict", "Transfer transactions cannot be edited");
+    }
 
     const data: {
       title?: string;
@@ -346,13 +350,18 @@ export async function deleteTransaction(
   userId: string,
   transactionId: string,
 ): Promise<void> {
+  const existing = await prisma.transaction.findFirst({
+    where: { id: transactionId, userId, voidedAt: null },
+  });
+  if (!existing) {
+    throw new ServiceError("not_found", "Transaction not found");
+  }
+  if (existing.type === "transfer") {
+    await voidTransfer(userId, transactionId);
+    return;
+  }
+
   await prisma.$transaction(async (db) => {
-    const existing = await db.transaction.findFirst({
-      where: { id: transactionId, userId, voidedAt: null },
-    });
-    if (!existing) {
-      throw new ServiceError("not_found", "Transaction not found");
-    }
     if (existing.type === "settlement") {
       throw new ServiceError("conflict", "Settlement transactions cannot be deleted");
     }
