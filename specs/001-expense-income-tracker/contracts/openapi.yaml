@@ -1,0 +1,677 @@
+openapi: 3.1.0
+info:
+  title: Tracker API
+  version: 0.1.0
+  description: >
+    JSON API for the Expense & Income Tracker. All money fields are integer
+    minor units. Authentication is session-based after OIDC (cookie); endpoints
+    assume an authenticated user unless noted.
+servers:
+  - url: /api/v1
+paths:
+  /me:
+    get:
+      summary: Current user profile
+      operationId: getMe
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/currency:
+    put:
+      summary: Set personal currency (blocked when locked)
+      operationId: putMyCurrency
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency]
+              properties:
+                currency:
+                  $ref: "#/components/schemas/CurrencyCode"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "409":
+          description: Currency locked after first personal transaction
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /accounts:
+    get:
+      summary: List my accounts
+      operationId: listAccounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Account"
+    post:
+      summary: Create account
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+
+  /accounts/{accountId}/default:
+    put:
+      summary: Mark account as default for settlement posting
+      operationId: putAccountDefault
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Default updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Account not found
+
+  /categories:
+    get:
+      summary: List my categories
+      operationId: listCategories
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Category"
+    post:
+      summary: Create category
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /transactions:
+    get:
+      summary: List my transactions (optional month filter)
+      operationId: listTransactions
+      parameters:
+        - name: yearMonth
+          in: query
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+    post:
+      summary: Create income or expense
+      operationId: createTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Validation error
+
+  /transactions/{transactionId}:
+    patch:
+      summary: Edit transaction (may stale household settlement)
+      operationId: patchTransaction
+      parameters:
+        - $ref: "#/components/parameters/transactionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+    delete:
+      summary: Delete/void transaction (may stale household settlement)
+      operationId: deleteTransaction
+      parameters:
+        - $ref: "#/components/parameters/transactionId"
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard/cashflow:
+    get:
+      summary: Server-computed monthly cashflow for Sankey
+      operationId: getDashboardCashflow
+      parameters:
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashflowOverview"
+
+  /households:
+    get:
+      summary: List households I belong to
+      operationId: listHouseholds
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Household"
+    post:
+      summary: Create household
+      operationId: createHousehold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HouseholdCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Household"
+
+  /households/{householdId}/invites:
+    post:
+      summary: Invite existing user by email
+      operationId: createHouseholdInvite
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "201":
+          description: Pending invite created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdInvite"
+        "404":
+          description: Invitee user not found
+
+  /invites/{inviteId}/accept:
+    post:
+      summary: Accept household invite
+      operationId: acceptInvite
+      parameters:
+        - $ref: "#/components/parameters/inviteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitAcceptBody"
+      responses:
+        "200":
+          description: Membership active
+        "409":
+          description: Currency mismatch or invite not pending
+
+  /invites/{inviteId}/decline:
+    post:
+      summary: Decline household invite
+      operationId: declineInvite
+      parameters:
+        - $ref: "#/components/parameters/inviteId"
+      responses:
+        "200":
+          description: Declined
+
+  /households/{householdId}/split-ratios:
+    get:
+      summary: List historized split ratio versions
+      operationId: listSplitRatios
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SplitRatioVersion"
+    post:
+      summary: Create new split ratio version (any member)
+      operationId: createSplitRatio
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRatioCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRatioVersion"
+
+  /households/{householdId}/members/{userId}:
+    delete:
+      summary: Leave or remove member (blocked if unsettled months)
+      operationId: removeHouseholdMember
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed
+        "409":
+          description: Unsettled months involving this member
+
+  /households/{householdId}/settlements:
+    post:
+      summary: Settle or re-settle a calendar month
+      operationId: settleHouseholdMonth
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [yearMonth]
+              properties:
+                yearMonth:
+                  $ref: "#/components/schemas/YearMonth"
+      responses:
+        "201":
+          description: Settlement created (prior active/stale voided if re-settle)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settlement"
+        "400":
+          description: Nothing to settle
+
+  /households/{householdId}/settlements/{yearMonth}:
+    get:
+      summary: Get settlement for month
+      operationId: getSettlement
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - name: yearMonth
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settlement"
+        "404":
+          description: Not found
+
+components:
+  parameters:
+    transactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema:
+        type: string
+    householdId:
+      name: householdId
+      in: path
+      required: true
+      schema:
+        type: string
+    inviteId:
+      name: inviteId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: Not authenticated
+
+  schemas:
+    CurrencyCode:
+      type: string
+      pattern: "^[A-Z]{3}$"
+      example: EUR
+    YearMonth:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}$"
+      example: "2026-08"
+    MoneyMinor:
+      type: string
+      description: Integer minor units encoded as string to preserve precision in JSON
+      pattern: "^-?[0-9]+$"
+      example: "12345"
+
+    User:
+      type: object
+      required: [id, email, currency, currencyLocked]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        currencyLocked: { type: boolean }
+
+    Account:
+      type: object
+      required: [id, name, currency, isDefault]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        isDefault: { type: boolean }
+    AccountCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        isDefault: { type: boolean, default: false }
+
+    Category:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind:
+          type: string
+          enum: [income, expense]
+    CategoryCreate:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1 }
+        kind:
+          type: string
+          enum: [income, expense]
+
+    SplitShareInput:
+      type: object
+      required: [userId, shareBps]
+      properties:
+        userId: { type: string }
+        shareBps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Basis points; shares in a set must sum to 10000
+
+    Transaction:
+      type: object
+      required:
+        [id, type, title, amountMinor, currency, accountId, categoryId, effectiveAt]
+      properties:
+        id: { type: string }
+        type:
+          type: string
+          enum: [income, expense, settlement]
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string, nullable: true }
+        splitOverride:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/SplitShareInput" }
+        voidedAt: { type: string, format: date-time, nullable: true }
+
+    TransactionCreate:
+      type: object
+      required: [type, title, amountMinor, accountId, categoryId, effectiveAt]
+      properties:
+        type:
+          type: string
+          enum: [income, expense]
+        title: { type: string, minLength: 1 }
+        description: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string }
+        splitOverride:
+          type: array
+          items: { $ref: "#/components/schemas/SplitShareInput" }
+
+    TransactionPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string, nullable: true }
+        splitOverride:
+          type: array
+          nullable: true
+          items: { $ref: "#/components/schemas/SplitShareInput" }
+
+    CashflowOverview:
+      type: object
+      required:
+        [yearMonth, currency, incomeTotalMinor, expenseTotalMinor, leftoverMinor, incomes, expenses]
+      properties:
+        yearMonth: { $ref: "#/components/schemas/YearMonth" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        incomeTotalMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        expenseTotalMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        leftoverMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+          description: incomeTotalMinor - expenseTotalMinor (may be negative)
+        incomes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashflowNode"
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashflowNode"
+
+    CashflowNode:
+      type: object
+      required: [label, amountMinor]
+      properties:
+        label: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+
+    Household:
+      type: object
+      required: [id, name, currency]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+
+    HouseholdCreate:
+      type: object
+      required: [name, currency]
+      properties:
+        name: { type: string, minLength: 1 }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+
+    HouseholdInvite:
+      type: object
+      required: [id, householdId, inviteeUserId, status]
+      properties:
+        id: { type: string }
+        householdId: { type: string }
+        inviteeUserId: { type: string }
+        status:
+          type: string
+          enum: [pending, accepted, declined, cancelled]
+
+    SplitAcceptBody:
+      type: object
+      required: [shares]
+      description: New full split including invitee; shareBps must sum to 10000
+      properties:
+        shares:
+          type: array
+          items: { $ref: "#/components/schemas/SplitShareInput" }
+
+    SplitRatioVersion:
+      type: object
+      required: [id, householdId, effectiveFrom, shares]
+      properties:
+        id: { type: string }
+        householdId: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: string, format: date-time, nullable: true }
+        shares:
+          type: array
+          items: { $ref: "#/components/schemas/SplitShareInput" }
+
+    SplitRatioCreate:
+      type: object
+      required: [shares]
+      properties:
+        shares:
+          type: array
+          items: { $ref: "#/components/schemas/SplitShareInput" }
+        effectiveFrom:
+          type: string
+          format: date-time
+          description: Defaults to now if omitted
+
+    SettlementTransfer:
+      type: object
+      required: [id, fromUserId, toUserId, amountMinor, currency]
+      properties:
+        id: { type: string }
+        fromUserId: { type: string }
+        toUserId: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+
+    Settlement:
+      type: object
+      required: [id, householdId, yearMonth, status, transfers]
+      properties:
+        id: { type: string }
+        householdId: { type: string }
+        yearMonth: { $ref: "#/components/schemas/YearMonth" }
+        status:
+          type: string
+          enum: [active, stale, voided]
+        transfers:
+          type: array
+          items: { $ref: "#/components/schemas/SettlementTransfer" }
