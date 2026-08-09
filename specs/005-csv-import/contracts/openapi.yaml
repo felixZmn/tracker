@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: Tracker CSV Import API
+  version: 0.1.0
+  description: Preview-then-confirm CSV import for signed-in users (feature 005).
+paths:
+  /api/v1/imports/preview:
+    post:
+      operationId: previewCsvImport
+      summary: Parse CSV and return projected import report without ledger writes
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: UTF-8 CSV with Titel…Geteilt columns; delimiter `,` or `;`
+                householdId:
+                  type: string
+                  description: Required for Geteilt=TRUE non-transfer rows; ignored for transfer pairs; must be active membership
+      responses:
+        "200":
+          description: Preview report (no side effects)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CsvImportReport"
+        "400":
+          description: Invalid file or headers
+        "401":
+          description: Unauthenticated
+        "403":
+          description: householdId not allowed
+  /api/v1/imports/confirm:
+    post:
+      operationId: confirmCsvImport
+      summary: Re-parse CSV and persist eligible rows (accounts/categories/txs/transfers)
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                householdId:
+                  type: string
+      responses:
+        "200":
+          description: Final report after writes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CsvImportReport"
+        "400":
+          description: Invalid file or headers
+        "401":
+          description: Unauthenticated
+        "403":
+          description: householdId not allowed
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: authjs.session-token
+  schemas:
+    CsvImportReport:
+      type: object
+      required:
+        - delimiter
+        - createdCount
+        - skippedCount
+        - failedCount
+        - rows
+        - accountsToCreate
+        - categoriesToCreate
+      properties:
+        delimiter:
+          type: string
+          enum: [",", ";"]
+        createdCount:
+          type: integer
+          minimum: 0
+          description: On preview = projected creates (txs+transfers); on confirm = actually created
+        skippedCount:
+          type: integer
+          minimum: 0
+        failedCount:
+          type: integer
+          minimum: 0
+        accountsToCreate:
+          type: array
+          items:
+            type: string
+          description: Account names that would be / were created for the importer
+        categoriesToCreate:
+          type: array
+          items:
+            type: object
+            required: [name, kind]
+            properties:
+              name:
+                type: string
+              kind:
+                type: string
+                enum: [income, expense]
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CsvImportRowResult"
+    CsvImportRowResult:
+      type: object
+      required: [lineNumber, status, message]
+      properties:
+        lineNumber:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum: [create_transaction, create_transfer, skipped, failed, created]
+          description: Preview uses create_* / skipped / failed; confirm successful writes use created (or retain create_* with createdCount)
+        message:
+          type: string
+        title:
+          type: string
+        amountMinor:
+          type: string
+          description: Signed integer minor units as decimal string when applicable
+        pairedLineNumber:
+          type: integer
+          description: Companion line for transfer actions
+        householdTagged:
+          type: boolean
+          description: True only for non-transfer creates when Geteilt applied
