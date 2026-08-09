@@ -1,0 +1,87 @@
+## Default values for tracker.
+## See specs/006-helm-k8s-deploy/contracts/helm-values.yaml
+
+image:
+  registry: ghcr.io
+  repository: OWNER/tracker
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Optional: create a dockerconfigjson pull secret (prefer pre-created secrets + imagePullSecrets)
+imagePullSecret:
+  create: false
+  name: ""
+  dockerconfigjson: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: tracker.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+gateway:
+  enabled: false
+  parentRefs: []
+  hostnames:
+    - tracker.example.com
+
+postgresql:
+  enabled: true
+  auth:
+    username: tracker
+    database: tracker
+    # Provide at install: --set postgresql.auth.password=... or existingSecret
+    existingSecret: ""
+  primary:
+    persistence:
+      enabled: true
+      size: 8Gi
+
+externalDatabase:
+  existingSecret: ""
+  existingSecretKey: database-url
+  host: ""
+  port: 5432
+  user: tracker
+  database: tracker
+
+app:
+  existingSecret: ""
+  authUrl: ""
+  appBaseUrl: ""
+  oidc:
+    issuer: ""
+    clientId: ""
+
+probes:
+  livenessPath: /api/health
+  readinessPath: /api/health
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 6
+
+resources: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

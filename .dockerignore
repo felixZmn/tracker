@@ -1,0 +1,9 @@
+# Build context is the repo root; only the prebuilt dist/ is needed for the lean image.
+
+# Ignore everything by default
+*
+
+# Allow packaging inputs
+!dist/
+!dist/**
+!Dockerfile

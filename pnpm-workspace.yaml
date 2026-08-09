@@ -1,9 +1,11 @@
 packages:
   - "."
-onlyBuiltDependencies:
-  - "@prisma/client"
-  - "@prisma/engines"
-  - prisma
-  - esbuild
-  - sharp
-  - unrs-resolver
+
+# pnpm 11+: allow lifecycle scripts for packages that need them (Prisma, Next/sharp, etc.)
+allowBuilds:
+  "@prisma/client": true
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

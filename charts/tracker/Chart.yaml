@@ -1,0 +1,17 @@
+apiVersion: v2
+name: tracker
+description: Helm chart for Tracker expense/income web application
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - tracker
+  - expenses
+home: https://github.com/PLACEHOLDER/tracker
+sources:
+  - https://github.com/PLACEHOLDER/tracker
+dependencies:
+  - name: postgresql
+    version: 16.4.5
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: postgresql.enabled

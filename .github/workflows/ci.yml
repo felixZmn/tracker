@@ -1,0 +1,125 @@
+name: CI
+
+# App pipeline: test + lean image build on PR/branch; push image only on manual vX.Y.Z tags.
+# Chart publish is a separate workflow (chart-release.yml).
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # Build + test the app; produce dist/ artifact for the lean image job
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Do not set "version" here — package.json "packageManager" is the single source of truth
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test:unit
+      - name: Packaging / policy tests
+        run: >
+          pnpm exec vitest run
+          tests/unit/health.test.ts
+          tests/integration/packaging-authz.test.ts
+          tests/chart/renovate-policy.test.ts
+          tests/chart/tag-driven-release.test.ts
+      - run: pnpm exec prisma generate
+      - run: pnpm build
+      - name: Prepare image dist
+        run: |
+          chmod +x scripts/prepare-image-dist.sh
+          ./scripts/prepare-image-dist.sh
+      - name: Upload app dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-dist
+          path: dist/
+          retention-days: 2
+
+  # Packaging-only Docker build; push to ghcr.io only on semver vX.Y.Z tags
+  image:
+    needs: app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download app dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: app-dist
+          path: dist
+      - uses: docker/setup-buildx-action@v4
+      - name: Resolve image tags
+        id: meta
+        run: |
+          set -euo pipefail
+          OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          SHORT="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          if [[ "${GITHUB_REF}" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            echo "push=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "tags<<EOF"
+              echo "ghcr.io/${OWNER}/tracker:${VERSION}"
+              echo "ghcr.io/${OWNER}/tracker:sha-${SHORT}"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "Publishing image tags for v${VERSION}"
+          else
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "tags<<EOF"
+              echo "tracker:ci"
+              echo "tracker:sha-${GITHUB_SHA}"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "CI image build only (no registry push)"
+          fi
+      - name: Log in to ghcr.io
+        if: steps.meta.outputs.push == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ steps.meta.outputs.push }}
+          load: ${{ steps.meta.outputs.push != 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Helm chart validation only (no Node/npm)
+  helm:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.2.3
+      - name: Helm template matrix
+        run: |
+          chmod +x tests/chart/helm-template-matrix.sh tests/chart/db-restart-check.sh
+          ./tests/chart/helm-template-matrix.sh

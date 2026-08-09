@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Chart template matrix for tracker Helm chart (US1/US2).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CHART="${ROOT}/charts/tracker"
+TMPDIR="${TMPDIR:-/tmp}"
+OUT="${TMPDIR}/tracker-helm-matrix-$$"
+mkdir -p "${OUT}"
+
+cleanup() { rm -rf "${OUT}"; }
+trap cleanup EXIT
+
+echo "==> helm dependency build/update"
+if ls "${CHART}/charts"/postgresql-*.tgz >/dev/null 2>&1; then
+  echo "Using vendored chart archive(s) in ${CHART}/charts"
+elif ! helm dependency update "${CHART}"; then
+  fail "helm dependency update failed and no local postgresql-*.tgz present"
+fi
+
+echo "==> helm lint"
+helm lint "${CHART}"
+
+pass() { echo "OK: $*"; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+echo "==> defaults (ClusterIP + bundled DB, no Ingress/HTTPRoute)"
+helm template test "${CHART}" --set postgresql.auth.password=testpass >"${OUT}/default.yaml"
+grep -q 'kind: Deployment' "${OUT}/default.yaml" || fail "missing Deployment"
+grep -q 'kind: Service' "${OUT}/default.yaml" || fail "missing Service"
+grep -q 'type: ClusterIP' "${OUT}/default.yaml" || fail "Service not ClusterIP"
+grep -q 'kind: Ingress' "${OUT}/default.yaml" && fail "unexpected Ingress on defaults"
+grep -q 'kind: HTTPRoute' "${OUT}/default.yaml" && fail "unexpected HTTPRoute on defaults"
+grep -qi 'postgresql\|Postgres' "${OUT}/default.yaml" || fail "expected postgresql subchart resources"
+pass "defaults"
+
+echo "==> ingress only"
+helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  --set ingress.enabled=true >"${OUT}/ingress.yaml"
+grep -q 'kind: Ingress' "${OUT}/ingress.yaml" || fail "missing Ingress"
+grep -q 'kind: HTTPRoute' "${OUT}/ingress.yaml" && fail "unexpected HTTPRoute with ingress"
+pass "ingress"
+
+echo "==> gateway only"
+helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  --set gateway.enabled=true \
+  --set 'gateway.parentRefs[0].name=my-gateway' \
+  --set 'gateway.parentRefs[0].namespace=default' >"${OUT}/gateway.yaml"
+grep -q 'kind: HTTPRoute' "${OUT}/gateway.yaml" || fail "missing HTTPRoute"
+grep -q 'kind: Ingress' "${OUT}/gateway.yaml" && fail "unexpected Ingress with gateway"
+pass "gateway"
+
+echo "==> dual exposure must fail"
+if helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  --set ingress.enabled=true \
+  --set gateway.enabled=true >"${OUT}/dual.yaml" 2>"${OUT}/dual.err"; then
+  fail "dual ingress+gateway should have failed"
+fi
+if ! grep -Eiq 'ingress\.enabled and gateway\.enabled|cannot both be true|values don.t meet the specifications|allOf. failed|/ingress/enabled' "${OUT}/dual.err"; then
+  fail "dual exposure error message missing"
+fi
+pass "dual rejected"
+
+echo "==> external DB success (no postgresql workload)"
+helm template test "${CHART}" \
+  --set postgresql.enabled=false \
+  --set externalDatabase.existingSecret=tracker-db >"${OUT}/extdb.yaml"
+grep -qi 'bitnami/postgresql\|kind: StatefulSet' "${OUT}/extdb.yaml" && fail "unexpected bundled DB workload"
+# Bitnami may still not appear; ensure no Release-named postgresql primary manifests from subchart
+if grep -E 'name: test-postgresql$' "${OUT}/extdb.yaml" >/dev/null 2>&1; then
+  fail "postgresql resources present when disabled"
+fi
+pass "external DB"
+
+echo "==> external DB missing secret must fail"
+if helm template test "${CHART}" \
+  --set postgresql.enabled=false >"${OUT}/extdb-bad.yaml" 2>"${OUT}/extdb-bad.err"; then
+  fail "external DB without secret should have failed"
+fi
+grep -qi 'externalDatabase.existingSecret' "${OUT}/extdb-bad.err" || fail "missing-secret error message missing"
+pass "external DB missing secret rejected"
+
+echo "All helm template matrix checks passed."

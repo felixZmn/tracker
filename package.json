@@ -13,6 +13,7 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:contract": "vitest run tests/contract",
+    "test:chart": "vitest run tests/chart",
     "test:e2e": "playwright test",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
@@ -27,6 +28,7 @@
     "next": "15.5.23",
     "next-auth": "5.0.0-beta.28",
     "nodemailer": "^9.0.5",
+    "prisma": "^6.9.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "zod": "^3.25.67"
@@ -44,7 +46,6 @@
     "eslint-config-next": "15.5.23",
     "eslint-config-prettier": "^10.1.5",
     "prettier": "^3.5.3",
-    "prisma": "^6.9.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vite-tsconfig-paths": "^5.1.4",

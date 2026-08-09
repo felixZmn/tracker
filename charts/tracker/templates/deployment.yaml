@@ -1,0 +1,119 @@
+{{- include "tracker.validateExposure" . }}
+{{- include "tracker.validateDatabase" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tracker.fullname" . }}
+  labels:
+    {{- include "tracker.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "tracker.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tracker.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "tracker.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: tracker
+          image: {{ include "tracker.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          env:
+            {{- if .Values.postgresql.enabled }}
+            - name: POSTGRES_HOST
+              value: {{ include "tracker.postgresql.host" . | quote }}
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: {{ .Values.postgresql.auth.username | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.postgresql.auth.database | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  {{- if .Values.postgresql.auth.existingSecret }}
+                  name: {{ .Values.postgresql.auth.existingSecret | quote }}
+                  {{- else }}
+                  name: {{ include "tracker.postgresql.host" . | quote }}
+                  {{- end }}
+                  key: password
+            {{- else }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.existingSecret | quote }}
+                  key: {{ .Values.externalDatabase.existingSecretKey | quote }}
+            {{- end }}
+            {{- if .Values.app.existingSecret }}
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.app.existingSecret | quote }}
+                  key: auth-secret
+            - name: AUTH_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.app.existingSecret | quote }}
+                  key: auth-oidc-client-secret
+            {{- end }}
+            {{- if .Values.app.authUrl }}
+            - name: AUTH_URL
+              value: {{ .Values.app.authUrl | quote }}
+            {{- end }}
+            {{- if .Values.app.appBaseUrl }}
+            - name: APP_BASE_URL
+              value: {{ .Values.app.appBaseUrl | quote }}
+            - name: NEXT_PUBLIC_APP_URL
+              value: {{ .Values.app.appBaseUrl | quote }}
+            {{- end }}
+            {{- if .Values.app.oidc.issuer }}
+            - name: AUTH_OIDC_ISSUER
+              value: {{ .Values.app.oidc.issuer | quote }}
+            {{- end }}
+            {{- if .Values.app.oidc.clientId }}
+            - name: AUTH_OIDC_CLIENT_ID
+              value: {{ .Values.app.oidc.clientId | quote }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.livenessPath }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readinessPath }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.failureThreshold }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

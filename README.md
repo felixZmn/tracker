@@ -53,4 +53,32 @@ pnpm dev
 
 ## Spec Kit
 
-Feature artifacts live under `specs/001-expense-income-tracker/` (spec, plan, tasks, OpenAPI, quickstart).
+Feature artifacts live under `specs/` (current packaging plan: `specs/006-helm-k8s-deploy/`).
+
+## Kubernetes / Helm (private ghcr.io)
+
+Tracker can be installed from a private OCI Helm chart and image on **ghcr.io**.
+
+```bash
+# Login (packages are private)
+echo "$GHCR_TOKEN" | helm registry login ghcr.io -u USER --password-stdin
+
+helm upgrade --install tracker oci://ghcr.io/<owner>/charts/tracker \
+  --version <version> \
+  --namespace tracker --create-namespace \
+  -f my-values.yaml
+
+# Default install is ClusterIP-only — port-forward to reach the app:
+kubectl -n tracker port-forward svc/tracker 3000:3000
+```
+
+| Topic | Where |
+|-------|--------|
+| Chart values & exposure (Ingress / Gateway API) | `charts/tracker/README.md` |
+| External vs bundled PostgreSQL | `charts/tracker/README.md` |
+| Validation matrix | `specs/006-helm-k8s-deploy/quickstart.md` |
+| OCI / Renovate contracts | `specs/006-helm-k8s-deploy/contracts/` |
+
+Enable **at most one** of Ingress or Gateway API via values; both off is valid (ClusterIP). Bundled Postgres is on by default with a durable PVC and can be disabled for an external `DATABASE_URL` secret.
+
+Dependency updates: Renovate (`renovate.json`) weekly with minor/patch automerge; releases push private image + chart on relevant default-branch merges.

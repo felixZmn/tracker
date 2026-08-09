@@ -1,0 +1,90 @@
+# Contract: Helm values (tracker chart)
+
+Canonical defaults and operator-facing knobs. Implementation MUST keep `values.schema.json` aligned with these rules.
+
+```yaml
+# charts/tracker/values.yaml (contract shape)
+
+image:
+  registry: ghcr.io                  # container registry host (no trailing slash)
+  repository: OWNER/tracker          # image name/path within the registry (not including registry)
+  tag: ""                             # defaults to Chart.appVersion when empty
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []                  # required in real clusters for private ghcr
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+
+service:
+  type: ClusterIP
+  port: 3000
+
+# Exposure: at most one of ingress/gateway may be true (default: neither)
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: tracker.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+gateway:
+  enabled: false
+  # HTTPRoute parentRefs — operator supplies Gateway identity
+  parentRefs: []
+  hostnames:
+    - tracker.example.com
+
+# Bundled DB (Bitnami postgresql subchart) — durable when enabled
+postgresql:
+  enabled: true
+  auth:
+    username: tracker
+    database: tracker
+    # password / existingSecret per Bitnami patterns — no real password in git
+  primary:
+    persistence:
+      enabled: true
+      size: 8Gi
+
+# When postgresql.enabled=false, externalDatabase (or existing secret) is REQUIRED
+externalDatabase:
+  # Prefer existing secret with key database-url (full DATABASE_URL)
+  existingSecret: ""
+  existingSecretKey: database-url
+  # Optional inline host parts only for non-secret scaffolding (password still via secret)
+  host: ""
+  port: 5432
+  user: tracker
+  database: tracker
+
+# Application env — secrets via existingSecret preferred
+app:
+  existingSecret: ""                  # keys: auth-secret, auth-oidc-client-secret, ...
+  authUrl: ""                         # AUTH_URL / public URL
+  appBaseUrl: ""
+  oidc:
+    issuer: ""
+    clientId: ""
+    # client secret from secret ref, not plaintext values
+
+probes:
+  livenessPath: /api/health
+  readinessPath: /api/health
+  # timings left to implementation defaults
+```
+
+## Validation rules (MUST)
+
+1. `ingress.enabled && gateway.enabled` → invalid.
+2. `postgresql.enabled == false` ∧ missing usable DB URL secret → invalid.
+3. Published chart MUST NOT ship real credentials as default passwords in git (placeholders / `existingSecret` only).
+4. Default install: `postgresql.enabled=true`, persistence on, `ingress.enabled=false`, `gateway.enabled=false`.

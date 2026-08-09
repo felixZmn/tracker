@@ -1,0 +1,16 @@
+# Patterns to ignore when packaging charts/tracker
+.DS_Store
+*.swp
+*.bak
+*.tmp
+*.orig
+*~
+.project
+.idea/
+*.tmproj
+.vscode/
+# local overrides (do not use gitignore-style negation — breaks Helm 4)
+values-local.yaml
+values-*.local.yaml
+*.secret.yaml
+secrets/
