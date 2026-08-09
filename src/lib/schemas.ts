@@ -38,7 +38,39 @@ export const TransferCreateSchema = z
     message: "fromAccountId and toAccountId must differ",
   });
 
+export const CsvImportRowResultSchema = z.object({
+  lineNumber: z.number().int().positive(),
+  status: z.enum([
+    "create_transaction",
+    "create_transfer",
+    "skipped",
+    "failed",
+    "created",
+  ]),
+  message: z.string(),
+  title: z.string().optional(),
+  amountMinor: z.string().regex(/^-?\d+$/).optional(),
+  pairedLineNumber: z.number().int().positive().optional(),
+  householdTagged: z.boolean().optional(),
+});
+
+export const CsvImportReportSchema = z.object({
+  delimiter: z.enum([",", ";"]),
+  createdCount: z.number().int().min(0),
+  skippedCount: z.number().int().min(0),
+  failedCount: z.number().int().min(0),
+  accountsToCreate: z.array(z.string()),
+  categoriesToCreate: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.enum(["income", "expense"]),
+    }),
+  ),
+  rows: z.array(CsvImportRowResultSchema),
+});
+
 export type MoneyMinor = z.infer<typeof MoneyMinorSchema>;
 export type YearMonth = z.infer<typeof YearMonthSchema>;
 export type CurrencyCode = z.infer<typeof CurrencyCodeSchema>;
 export type TransferCreate = z.infer<typeof TransferCreateSchema>;
+export type CsvImportReportDto = z.infer<typeof CsvImportReportSchema>;

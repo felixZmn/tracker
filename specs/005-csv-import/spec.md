@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-09
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "please add an csv import of data" with a German export sample (Titel, Beschreibung, Betrag, Kategorie, Datum, Wer, Account, Geteilt) including incomes, expenses, transfer pairs, euro amounts with German grouping, and dates as DD.MM.YYYY.
 

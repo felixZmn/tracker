@@ -53,7 +53,10 @@ export function HouseholdPanel() {
       body: JSON.stringify({ name, currency }),
     });
     if (!res.ok) {
-      setError("Could not create household");
+      const body = (await res.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      setError(body?.error?.message ?? "Could not create household");
       return;
     }
     setName("");

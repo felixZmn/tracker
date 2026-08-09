@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/src/server/auth/auth";
+import { auth, signOut } from "@/src/server/auth/auth";
 import { requireUser } from "@/src/server/auth/session";
 import { AppShell } from "@/src/components/AppShell";
 import { AuthError } from "@/src/server/auth/session";
@@ -23,6 +23,8 @@ export default async function AppLayout({
     email = user.email ?? email;
   } catch (err) {
     if (err instanceof AuthError) {
+      // Clear zombie JWT (e.g. after DB wipe) so /sign-in does not bounce back.
+      await signOut({ redirect: false });
       redirect("/sign-in");
     }
     throw err;

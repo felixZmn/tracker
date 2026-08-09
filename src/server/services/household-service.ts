@@ -8,6 +8,7 @@ import {
   currentUtcYearMonth,
   utcMonthRange,
 } from "@/src/server/api/serialize";
+import { setUserCurrency } from "@/src/server/services/currency-service";
 
 export async function listHouseholdsForUser(userId: string) {
   const memberships = await prisma.householdMembership.findMany({
@@ -36,10 +37,12 @@ export async function createHousehold(
   userId: string,
   input: { name: string; currency: string },
 ): Promise<Household> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  let user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const currency = CurrencyCodeSchema.parse(input.currency);
+  // Fresh users often create a household before visiting Settings — adopt the
+  // household currency as personal currency while it is still unlocked.
   if (!user.currency) {
-    throw new ServiceError("validation_error", "Set your currency before creating a household");
+    user = await setUserCurrency(userId, currency);
   }
   if (user.currency !== currency) {
     throw new ServiceError(
@@ -187,11 +190,45 @@ export async function listSplitRatioVersions(userId: string, householdId: string
   }));
 }
 
+/**
+ * Backdate the earliest split version when `at` falls before any coverage.
+ * Needed for CSV imports / historical household tags after a household was
+ * created mid-year (initial split starts at the creation UTC month).
+ */
+export async function ensureSplitCoversDate(
+  householdId: string,
+  at: Date,
+  tx: Prisma.TransactionClient | typeof prisma = prisma,
+): Promise<void> {
+  const earliest = await tx.splitRatioVersion.findFirst({
+    where: { householdId },
+    orderBy: { effectiveFrom: "asc" },
+  });
+  if (!earliest) {
+    throw new ServiceError(
+      "validation_error",
+      "No split ratio in effect for this date",
+    );
+  }
+  if (earliest.effectiveFrom.getTime() <= at.getTime()) {
+    return;
+  }
+  const coverFrom = utcMonthRange(currentUtcYearMonth(at)).start;
+  if (coverFrom.getTime() >= earliest.effectiveFrom.getTime()) {
+    return;
+  }
+  await tx.splitRatioVersion.update({
+    where: { id: earliest.id },
+    data: { effectiveFrom: coverFrom },
+  });
+}
+
 export async function getEffectiveShares(
   householdId: string,
   at: Date,
   tx: Prisma.TransactionClient | typeof prisma = prisma,
 ): Promise<ShareBpsInput[]> {
+  await ensureSplitCoversDate(householdId, at, tx);
   const version = await tx.splitRatioVersion.findFirst({
     where: {
       householdId,

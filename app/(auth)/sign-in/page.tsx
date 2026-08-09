@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { signIn } from "@/src/server/auth/auth";
-import { auth } from "@/src/server/auth/auth";
+import { signIn, signOut, auth } from "@/src/server/auth/auth";
+import { requireUser, AuthError } from "@/src/server/auth/session";
 
 type SearchParams = Promise<{ callbackUrl?: string }>;
 
@@ -11,7 +11,16 @@ export default async function SignInPage({
 }) {
   const session = await auth();
   if (session?.user) {
-    redirect("/dashboard");
+    try {
+      await requireUser();
+      redirect("/dashboard");
+    } catch (err) {
+      if (err instanceof AuthError) {
+        await signOut({ redirect: false });
+      } else {
+        throw err;
+      }
+    }
   }
 
   const params = await searchParams;

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { prisma } from "@/src/server/db/prisma";
 import { createTestUser, cleanupUser } from "./helpers";
 import { createHousehold, listSplitRatioVersions } from "@/src/server/services/household-service";
 import { createInvite, acceptInvite, equalShares } from "@/src/server/services/invite-service";
 import { getHouseholdForMember } from "@/src/server/services/household-service";
 import { SHARE_BPS_TOTAL } from "@/src/server/domain/split";
+import { upsertUserOnLogin } from "@/src/server/services/user-service";
 
 const userIds: string[] = [];
 
@@ -22,6 +24,21 @@ describe("households", () => {
     expect(versions[0]?.shares).toEqual([
       { userId: a.user.id, shareBps: SHARE_BPS_TOTAL },
     ]);
+  });
+
+  it("adopts household currency when personal currency is unset", async () => {
+    const raw = await upsertUserOnLogin({
+      oidcSubject: `test-issuer|hh-nocurrency-${Date.now()}`,
+      email: `hh-nocurrency-${Date.now()}@example.com`,
+      displayName: "No Currency",
+    });
+    userIds.push(raw.id);
+    expect(raw.currency).toBeNull();
+
+    const hh = await createHousehold(raw.id, { name: "Fresh", currency: "EUR" });
+    expect(hh.currency).toBe("EUR");
+    const refreshed = await prisma.user.findUniqueOrThrow({ where: { id: raw.id } });
+    expect(refreshed.currency).toBe("EUR");
   });
 
   it("invite pending then accept; non-member denied", async () => {

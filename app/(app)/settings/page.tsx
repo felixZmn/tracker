@@ -43,6 +43,17 @@ export default function SettingsPage() {
             </p>
           </Link>
         </li>
+        <li>
+          <Link
+            href="/settings/import"
+            className="block rounded-soft border border-line bg-surface px-4 py-4 transition hover:border-accent/30"
+          >
+            <span className="font-medium text-ink">CSV import</span>
+            <p className="mt-1 text-sm text-muted">
+              Preview and import German export rows into your ledger.
+            </p>
+          </Link>
+        </li>
       </ul>
     </div>
   );

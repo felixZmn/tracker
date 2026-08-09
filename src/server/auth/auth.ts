@@ -16,8 +16,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.callbacks,
     async jwt({ token, account, profile }) {
       if (account?.provider === "oidc" && profile?.sub) {
-        const oidcSubject = `${oidcIssuer}|${profile.sub}`;
-        token.oidcSubject = oidcSubject;
+        token.oidcSubject = `${oidcIssuer}|${profile.sub}`;
         const email =
           typeof profile.email === "string" ? profile.email : undefined;
         const displayName =
@@ -32,28 +31,44 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (displayName) {
           token.name = displayName;
         }
+      }
+
+      // Re-link on every JWT refresh so a wiped/fresh DB does not leave a
+      // zombie cookie session (session.user present, no User row → redirect loop).
+      const oidcSubject =
+        typeof token.oidcSubject === "string" ? token.oidcSubject : "";
+      if (oidcSubject) {
         try {
           const user = await upsertUserOnLogin({
             oidcSubject,
-            email: email ?? null,
-            displayName: displayName ?? null,
+            email: typeof token.email === "string" ? token.email : null,
+            displayName: typeof token.name === "string" ? token.name : null,
           });
           token.userId = user.id;
+          delete token.error;
         } catch (err) {
           console.error("Failed to upsert user on login", err);
+          delete token.userId;
+          token.error = "UpsertUser";
         }
       }
+
       return token;
     },
     async session({ session, token }) {
+      // Only treat the session as signed-in when a DB user was linked.
+      if (
+        token.error === "UpsertUser" ||
+        typeof token.userId !== "string" ||
+        typeof token.oidcSubject !== "string" ||
+        !token.oidcSubject
+      ) {
+        return { ...session, user: undefined };
+      }
+
       if (session.user) {
-        session.user.oidcSubject =
-          typeof token.oidcSubject === "string" ? token.oidcSubject : "";
-        if (typeof token.userId === "string") {
-          session.user.id = token.userId;
-        } else if (typeof token.sub === "string") {
-          session.user.id = token.sub;
-        }
+        session.user.oidcSubject = token.oidcSubject;
+        session.user.id = token.userId;
       }
       return session;
     },

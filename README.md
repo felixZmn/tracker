@@ -8,6 +8,28 @@ OIDC-only web app for personal and household expense/income tracking with exact 
 - pnpm
 - Docker (PostgreSQL)
 
+## Local database (Docker)
+
+Start Postgres for local development (port **5433** → container `5432`):
+
+```bash
+docker compose up -d
+```
+
+Useful variants:
+
+```bash
+docker compose up -d --wait   # wait until Postgres is healthy
+docker compose ps             # status
+docker compose logs -f postgres
+docker compose down           # stop (keeps volume)
+docker compose down -v        # stop and wipe data volume
+```
+
+Default connection (also in `.env.example`):
+
+`postgresql://tracker:tracker@localhost:5433/tracker?schema=public`
+
 ## Setup
 
 ```bash
@@ -18,8 +40,6 @@ pnpm install
 pnpm prisma migrate deploy
 pnpm dev
 ```
-
-Postgres is mapped to host port **5433** by default (see `docker-compose.yml`).
 
 ## Scripts
 
