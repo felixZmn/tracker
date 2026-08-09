@@ -24,7 +24,7 @@
 
 **Purpose**: Confirm branch and navigation contract before UI work
 
-- [ ] T001 Confirm git branch is `004-mobile-navigation` and review [contracts/ui-shell-nav.md](./contracts/ui-shell-nav.md) destinations and `sm` (640px) breakpoint pairing
+- [x] T001 Confirm git branch is `004-mobile-navigation` and review [contracts/ui-shell-nav.md](./contracts/ui-shell-nav.md) destinations and `sm` (640px) breakpoint pairing
 
 ---
 
@@ -34,7 +34,7 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T002 Extract or define a shared primary destinations constant (Dashboard → `/dashboard`, Households → `/households`) usable by horizontal nav and `PrimaryNavMenu` in `src/components/AppShell.tsx` or a tiny `src/components/primary-nav.ts` helper
+- [x] T002 Extract or define a shared primary destinations constant (Dashboard → `/dashboard`, Households → `/households`) usable by horizontal nav and `PrimaryNavMenu` in `src/components/AppShell.tsx` or a tiny `src/components/primary-nav.ts` helper
 
 **Checkpoint**: Foundation ready — user story implementation can begin
 
@@ -48,14 +48,14 @@
 
 ### Tests for User Story 1
 
-- [ ] T003 [P] [US1] Add Playwright coverage in `tests/e2e/mobile-nav.spec.ts` for phone viewport: disclosure visible, horizontal primary nav hidden, Dashboard and Households links work (skip when signed-in e2e auth is unavailable, matching `tests/e2e/auth-dashboard.spec.ts`)
-- [ ] T004 [P] [US1] Extend `tests/e2e/mobile-nav.spec.ts` for wide viewport (≥640px): horizontal primary nav visible with both links; phone disclosure not visible
+- [x] T003 [P] [US1] Add Playwright coverage in `tests/e2e/mobile-nav.spec.ts` for phone viewport: disclosure visible, horizontal primary nav hidden, Dashboard and Households links work (skip when signed-in e2e auth is unavailable, matching `tests/e2e/auth-dashboard.spec.ts`)
+- [x] T004 [P] [US1] Extend `tests/e2e/mobile-nav.spec.ts` for wide viewport (≥640px): horizontal primary nav visible with both links; phone disclosure not visible
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] Create `src/components/PrimaryNavMenu.tsx` with toggle + panel listing Dashboard and Households, Escape/outside-click dismiss, `aria-haspopup` / `aria-expanded` / `aria-controls`, accessible name for primary navigation (mirror `src/components/ProfileMenu.tsx` patterns)
-- [ ] T006 [US1] Wire `PrimaryNavMenu` into `src/components/AppShell.tsx` with `sm:hidden` (or equivalent) and keep existing horizontal `<nav aria-label="Primary">` as `hidden sm:flex`; ensure profile menu stays account-only
-- [ ] T007 [US1] Close the panel on link navigation in `src/components/PrimaryNavMenu.tsx` and verify brand, Add transaction, and Profile remain available on phone widths in `src/components/AppShell.tsx`
+- [x] T005 [US1] Create `src/components/PrimaryNavMenu.tsx` with toggle + panel listing Dashboard and Households, Escape/outside-click dismiss, `aria-haspopup` / `aria-expanded` / `aria-controls`, accessible name for primary navigation (mirror `src/components/ProfileMenu.tsx` patterns)
+- [x] T006 [US1] Wire `PrimaryNavMenu` into `src/components/AppShell.tsx` with `sm:hidden` (or equivalent) and keep existing horizontal `<nav aria-label="Primary">` as `hidden sm:flex`; ensure profile menu stays account-only
+- [x] T007 [US1] Close the panel on link navigation in `src/components/PrimaryNavMenu.tsx` and verify brand, Add transaction, and Profile remain available on phone widths in `src/components/AppShell.tsx`
 
 **Checkpoint**: US1 MVP — phone users can navigate; wide layout unchanged
 
@@ -69,8 +69,8 @@
 
 ### Implementation for User Story 2
 
-- [ ] T008 [US2] Align `PrimaryNavMenu` panel/toggle classes with `ProfileMenu` tokens in `src/components/PrimaryNavMenu.tsx` (`rounded-soft`, `border-line`, `bg-surface`, `shadow-soft`, ink/muted hierarchy)
-- [ ] T009 [US2] Adjust phone header crowding in `src/components/AppShell.tsx` if needed (spacing/gap; optional `max-sm` shortened Add label with accessible name still conveying “transaction”)
+- [x] T008 [US2] Align `PrimaryNavMenu` panel/toggle classes with `ProfileMenu` tokens in `src/components/PrimaryNavMenu.tsx` (`rounded-soft`, `border-line`, `bg-surface`, `shadow-soft`, ink/muted hierarchy)
+- [x] T009 [US2] Adjust phone header crowding in `src/components/AppShell.tsx` if needed (spacing/gap; optional `max-sm` shortened Add label with accessible name still conveying “transaction”)
 
 **Checkpoint**: Phone chrome looks consistent with the existing shell
 
@@ -84,12 +84,12 @@
 
 ### Tests for User Story 3
 
-- [ ] T010 [P] [US3] Add keyboard assertions in `tests/e2e/mobile-nav.spec.ts` (or document manual steps in quickstart if e2e auth unavailable): open via toggle, Escape closes, focus returns to toggle
+- [x] T010 [P] [US3] Add keyboard assertions in `tests/e2e/mobile-nav.spec.ts` (or document manual steps in quickstart if e2e auth unavailable): open via toggle, Escape closes, focus returns to toggle
 
 ### Implementation for User Story 3
 
-- [ ] T011 [US3] Harden focus return and Escape handling in `src/components/PrimaryNavMenu.tsx`; confirm accessible name indicates primary navigation
-- [ ] T012 [US3] Optionally coordinate open state in `src/components/AppShell.tsx` so opening ProfileMenu closes PrimaryNavMenu and vice versa (spec edge case)
+- [x] T011 [US3] Harden focus return and Escape handling in `src/components/PrimaryNavMenu.tsx`; confirm accessible name indicates primary navigation
+- [x] T012 [US3] Optionally coordinate open state in `src/components/AppShell.tsx` so opening ProfileMenu closes PrimaryNavMenu and vice versa (spec edge case)
 
 **Checkpoint**: A11y path meets FR-006 / SC-004
 
@@ -99,9 +99,9 @@
 
 **Purpose**: Validation and status hygiene
 
-- [ ] T013 [P] Run quickstart validation from `specs/004-mobile-navigation/quickstart.md` (`pnpm exec playwright test tests/e2e/mobile-nav.spec.ts` when auth is ready; otherwise manual device-mode smoke)
-- [ ] T014 Confirm `src/components/ProfileMenu.tsx` still contains only Settings and Sign out (no Dashboard/Households)
-- [ ] T015 Update feature status in `specs/004-mobile-navigation/spec.md` from Draft to Implemented when done
+- [x] T013 [P] Run quickstart validation from `specs/004-mobile-navigation/quickstart.md` (`pnpm exec playwright test tests/e2e/mobile-nav.spec.ts` when auth is ready; otherwise manual device-mode smoke)
+- [x] T014 Confirm `src/components/ProfileMenu.tsx` still contains only Settings and Sign out (no Dashboard/Households)
+- [x] T015 Update feature status in `specs/004-mobile-navigation/spec.md` from Draft to Implemented when done
 
 ---
 

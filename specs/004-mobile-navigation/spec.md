@@ -4,7 +4,7 @@
 
 **Created**: 2026-08-09
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "the current view works on desktop and on tablets - on smartphones the navigation is not working, as the navigation items are missing. please check the current implementation for mobile usage and try to make it work without sacrificing on design consistency"
 

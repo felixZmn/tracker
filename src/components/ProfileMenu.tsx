@@ -7,10 +7,28 @@ import Link from "next/link";
 type ProfileMenuProps = {
   displayName?: string | null;
   email?: string | null;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function ProfileMenu({ displayName, email }: ProfileMenuProps) {
-  const [open, setOpen] = useState(false);
+export function ProfileMenu({
+  displayName,
+  email,
+  open: openProp,
+  onOpenChange,
+}: ProfileMenuProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : uncontrolledOpen;
+
+  function setOpen(next: boolean) {
+    if (controlled) {
+      onOpenChange?.(next);
+    } else {
+      setUncontrolledOpen(next);
+    }
+  }
+
   const [pending, startTransition] = useTransition();
   const menuId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -22,7 +40,11 @@ export function ProfileMenu({ displayName, email }: ProfileMenuProps) {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setOpen(false);
+        if (controlled) {
+          onOpenChange?.(false);
+        } else {
+          setUncontrolledOpen(false);
+        }
         buttonRef.current?.focus();
       }
     }
@@ -34,7 +56,11 @@ export function ProfileMenu({ displayName, email }: ProfileMenuProps) {
         buttonRef.current &&
         !buttonRef.current.contains(target)
       ) {
-        setOpen(false);
+        if (controlled) {
+          onOpenChange?.(false);
+        } else {
+          setUncontrolledOpen(false);
+        }
       }
     }
     document.addEventListener("keydown", onKey);
@@ -43,18 +69,18 @@ export function ProfileMenu({ displayName, email }: ProfileMenuProps) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onClick);
     };
-  }, [open]);
+  }, [open, controlled, onOpenChange]);
 
   return (
     <div className="relative">
       <button
         ref={buttonRef}
         type="button"
-        className="inline-flex items-center gap-2 rounded-soft px-3 py-2 text-sm text-ink transition hover:bg-black/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="inline-flex min-h-11 items-center gap-2 rounded-soft px-3 py-2 text-sm text-ink transition hover:bg-black/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent/10 text-xs font-medium text-accent">
           {label.slice(0, 1).toUpperCase()}
