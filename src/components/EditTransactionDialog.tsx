@@ -8,6 +8,10 @@ import {
   type ApiCategory,
   type ApiTransaction,
 } from "@/src/lib/api-client";
+import {
+  dateTimeLocalToIso,
+  toDateTimeLocalValue,
+} from "@/src/lib/datetime-local";
 import { formatMoneyDisplay } from "@/src/lib/format-money";
 
 type EditTransactionDialogProps = {
@@ -38,7 +42,7 @@ export function EditTransactionDialog({
     setDescription(transaction.description ?? "");
     setAccountId(transaction.accountId);
     setCategoryId(transaction.categoryId ?? "");
-    setEffectiveAt(new Date(transaction.effectiveAt).toISOString().slice(0, 16));
+    setEffectiveAt(toDateTimeLocalValue(new Date(transaction.effectiveAt)));
     // Convert minor → major for editing (2-digit default display)
     try {
       const minor = BigInt(transaction.amountMinor);
@@ -91,7 +95,7 @@ export function EditTransactionDialog({
             amountMinor: majorToMinorString(amountMajor),
             accountId,
             categoryId,
-            effectiveAt: new Date(effectiveAt).toISOString(),
+            effectiveAt: dateTimeLocalToIso(effectiveAt),
           }),
         });
         onClose();

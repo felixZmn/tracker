@@ -66,13 +66,14 @@ describe("settlement", () => {
     const hh = await createHousehold(a.user.id, { name: "NoAcc", currency: "EUR" });
     const invite = await createInvite(a.user.id, hh.id, b.user.email!);
     await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
+    // Date must be after accept so the 50/50 split (not the pre-accept 100% creator split) applies.
     await createTransaction(a.user.id, {
       type: "expense",
       title: "Groceries",
       amountMinor: "2000",
       accountId: a.account.id,
       categoryId: a.expenseCat.id,
-      effectiveAt: "2026-08-05T12:00:00.000Z",
+      effectiveAt: new Date().toISOString(),
       householdId: hh.id,
     });
 

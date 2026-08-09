@@ -8,6 +8,10 @@ import {
   type ApiCategory,
 } from "@/src/lib/api-client";
 import { SplitOverrideEditor } from "@/src/components/SplitOverrideEditor";
+import {
+  dateTimeLocalToIso,
+  toDateTimeLocalValue,
+} from "@/src/lib/datetime-local";
 
 type AddTransactionDialogProps = {
   open: boolean;
@@ -28,9 +32,7 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
   const [amountMajor, setAmountMajor] = useState("");
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [effectiveAt, setEffectiveAt] = useState(() =>
-    new Date().toISOString().slice(0, 16),
-  );
+  const [effectiveAt, setEffectiveAt] = useState(() => toDateTimeLocalValue());
   const [households, setHouseholds] = useState<{ id: string; name: string }[]>([]);
   const [householdId, setHouseholdId] = useState("");
   const [overrideShares, setOverrideShares] = useState<
@@ -111,7 +113,7 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
     startTransition(async () => {
       try {
         const amountMinor = majorToMinorString(amountMajor, account.currency);
-        const iso = new Date(effectiveAt).toISOString();
+        const iso = dateTimeLocalToIso(effectiveAt);
         await apiFetch("/api/v1/transactions", {
           method: "POST",
           body: JSON.stringify({

@@ -3,6 +3,10 @@
 import { useEffect, useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, type ApiAccount } from "@/src/lib/api-client";
+import {
+  dateTimeLocalToIso,
+  toDateTimeLocalValue,
+} from "@/src/lib/datetime-local";
 
 type TransferDialogProps = {
   open: boolean;
@@ -19,9 +23,7 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
   const [toAccountId, setToAccountId] = useState("");
   const [title, setTitle] = useState("Transfer");
   const [amountMajor, setAmountMajor] = useState("");
-  const [effectiveAt, setEffectiveAt] = useState(() =>
-    new Date().toISOString().slice(0, 16),
-  );
+  const [effectiveAt, setEffectiveAt] = useState(() => toDateTimeLocalValue());
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +82,7 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
             toAccountId,
             amountMinor: majorToMinorString(amountMajor),
             title,
-            effectiveAt: new Date(effectiveAt).toISOString(),
+            effectiveAt: dateTimeLocalToIso(effectiveAt),
           }),
         });
         onClose();

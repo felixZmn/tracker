@@ -7,6 +7,7 @@ import { assertSharesSumToTotal } from "@/src/server/domain/split";
 import { MoneyMinorSchema, YearMonthSchema } from "@/src/lib/schemas";
 import { utcMonthRange } from "@/src/server/api/serialize";
 import { voidTransfer } from "@/src/server/services/transfer-service";
+import { getEffectiveShares } from "@/src/server/services/household-service";
 
 export type SplitShareInput = { userId: string; shareBps: number };
 
@@ -175,6 +176,9 @@ export async function createTransaction(
           );
         }
         splitOverride = input.splitOverride;
+      } else {
+        // Fail fast if no default split covers this transaction date.
+        await getEffectiveShares(householdId, effectiveAt, db);
       }
     }
 

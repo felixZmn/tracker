@@ -4,6 +4,10 @@ import { sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
 import { SHARE_BPS_TOTAL } from "@/src/server/domain/split";
 import { CurrencyCodeSchema } from "@/src/lib/schemas";
+import {
+  currentUtcYearMonth,
+  utcMonthRange,
+} from "@/src/server/api/serialize";
 
 export async function listHouseholdsForUser(userId: string) {
   const memberships = await prisma.householdMembership.findMany({
@@ -46,6 +50,9 @@ export async function createHousehold(
 
   const name = sanitizeText(input.name, { maxLength: 120 });
   const now = new Date();
+  // Cover the whole UTC creation month so mid-month household setup still
+  // accepts August (etc.) transactions dated earlier in that month.
+  const initialSplitFrom = utcMonthRange(currentUtcYearMonth(now)).start;
 
   return prisma.$transaction(async (tx) => {
     const household = await tx.household.create({
@@ -68,7 +75,7 @@ export async function createHousehold(
     const version = await tx.splitRatioVersion.create({
       data: {
         householdId: household.id,
-        effectiveFrom: now,
+        effectiveFrom: initialSplitFrom,
         createdByUserId: userId,
       },
     });
