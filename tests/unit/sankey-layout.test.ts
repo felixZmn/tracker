@@ -4,7 +4,8 @@ import {
   labelsWithinChartBounds,
 } from "@/src/lib/sankey-layout";
 
-describe("buildSankeyModel", () => {
+/** Personal dashboard and HouseholdDashboardView both render CashflowSankey → buildSankeyModel. */
+describe("buildSankeyModel (shared by personal + household CashflowSankey)", () => {
   it("maps incomes to the left and hub, expenses to the right", () => {
     const model = buildSankeyModel({
       incomes: [
@@ -42,7 +43,7 @@ describe("buildSankeyModel", () => {
     }
   });
 
-  it("adds shortfall on the right when leftover is negative", () => {
+  it("adds shortfall on the left feeding the hub when leftover is negative", () => {
     const model = buildSankeyModel({
       incomes: [{ label: "Salary", amountMinor: "100000" }],
       expenses: [{ label: "Rent", amountMinor: "250000" }],
@@ -51,15 +52,98 @@ describe("buildSankeyModel", () => {
 
     expect(model).not.toBeNull();
     const shortfall = model!.nodes.find((n) => n.kind === "shortfall");
+    const hub = model!.nodes.find((n) => n.kind === "hub");
     expect(shortfall).toBeDefined();
-    expect(shortfall!.side).toBe("right");
+    expect(shortfall!.side).toBe("left");
     expect(shortfall!.name).toBe("Shortfall");
+    expect(shortfall!.id).toBe("left:shortfall");
     expect(
       model!.links.some(
-        (l) => l.sourceId.includes("hub") && l.targetId === shortfall!.id,
+        (l) => l.sourceId === shortfall!.id && l.targetId === hub!.id,
       ),
     ).toBe(true);
     expect(model!.nodes.some((n) => n.kind === "leftover")).toBe(false);
+    expect(model!.nodes.some((n) => n.side === "right" && n.kind === "shortfall")).toBe(
+      false,
+    );
+  });
+
+  it("conserves hub mass in a shortfall month (income + shortfall = expenses)", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Salary", amountMinor: "100000" }],
+      expenses: [
+        { label: "Rent", amountMinor: "200000" },
+        { label: "Food", amountMinor: "50000" },
+      ],
+      leftoverMinor: "-150000",
+    });
+
+    expect(model).not.toBeNull();
+    const hub = model!.nodes.find((n) => n.kind === "hub")!;
+    const inbound = model!.links
+      .filter((l) => l.targetId === hub.id)
+      .reduce((sum, l) => sum + l.value, 0);
+    const outbound = model!.links
+      .filter((l) => l.sourceId === hub.id)
+      .reduce((sum, l) => sum + l.value, 0);
+
+    expect(inbound).toBe(250000);
+    expect(outbound).toBe(250000);
+    expect(inbound).toBe(outbound);
+  });
+
+  it("conserves hub mass in a leftover month (expenses + leftover = income)", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Salary", amountMinor: "500000" }],
+      expenses: [{ label: "Rent", amountMinor: "200000" }],
+      leftoverMinor: "300000",
+    });
+
+    expect(model).not.toBeNull();
+    const hub = model!.nodes.find((n) => n.kind === "hub")!;
+    const inbound = model!.links
+      .filter((l) => l.targetId === hub.id)
+      .reduce((sum, l) => sum + l.value, 0);
+    const outbound = model!.links
+      .filter((l) => l.sourceId === hub.id)
+      .reduce((sum, l) => sum + l.value, 0);
+    const leftover = model!.nodes.find((n) => n.kind === "leftover");
+
+    expect(leftover!.side).toBe("right");
+    expect(inbound).toBe(500000);
+    expect(outbound).toBe(500000);
+  });
+
+  it("omits leftover and shortfall on break-even", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Salary", amountMinor: "200000" }],
+      expenses: [{ label: "Rent", amountMinor: "200000" }],
+      leftoverMinor: "0",
+    });
+
+    expect(model).not.toBeNull();
+    expect(model!.nodes.some((n) => n.kind === "leftover")).toBe(false);
+    expect(model!.nodes.some((n) => n.kind === "shortfall")).toBe(false);
+  });
+
+  it("shows expenses-only shortfall on the left equal to total expenses", () => {
+    const model = buildSankeyModel({
+      incomes: [],
+      expenses: [{ label: "Rent", amountMinor: "250000" }],
+      leftoverMinor: "-250000",
+    });
+
+    expect(model).not.toBeNull();
+    const shortfall = model!.nodes.find((n) => n.kind === "shortfall")!;
+    const hub = model!.nodes.find((n) => n.kind === "hub")!;
+    expect(shortfall.side).toBe("left");
+    expect(shortfall.amountMinor).toBe(250000n);
+    expect(
+      model!.links.some(
+        (l) => l.sourceId === shortfall.id && l.targetId === hub.id && l.value === 250000,
+      ),
+    ).toBe(true);
+    expect(model!.nodes.filter((n) => n.kind === "income")).toHaveLength(0);
   });
 
   it("keeps label bounding boxes inside chart padding", () => {
@@ -73,6 +157,17 @@ describe("buildSankeyModel", () => {
         { label: "Groceries", amountMinor: "120000" },
       ],
       leftoverMinor: "430000",
+    });
+
+    expect(model).not.toBeNull();
+    expect(labelsWithinChartBounds(model!.nodes)).toBe(true);
+  });
+
+  it("keeps shortfall labels inside chart padding on the left", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Salary", amountMinor: "100000" }],
+      expenses: [{ label: "Rent", amountMinor: "400000" }],
+      leftoverMinor: "-300000",
     });
 
     expect(model).not.toBeNull();

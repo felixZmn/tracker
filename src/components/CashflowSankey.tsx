@@ -42,17 +42,22 @@ function nodeFill(kind: SankeyNodeKind): string {
   }
 }
 
-function linkStroke(targetKind: SankeyNodeKind): string {
+function linkStroke(sourceKind: SankeyNodeKind, targetKind: SankeyNodeKind): string {
+  if (sourceKind === "shortfall" || targetKind === "shortfall") {
+    return "rgba(191, 72, 0, 0.35)";
+  }
   switch (targetKind) {
     case "leftover":
       return "rgba(36, 138, 61, 0.35)";
-    case "shortfall":
-      return "rgba(191, 72, 0, 0.35)";
     case "expense":
       return "rgba(215, 0, 21, 0.22)";
     default:
       return "rgba(0, 113, 227, 0.28)";
   }
+}
+
+function isLeftNode(kind: SankeyNodeKind): boolean {
+  return kind === "income" || kind === "shortfall";
 }
 
 export function CashflowSankey({ data }: CashflowSankeyProps) {
@@ -136,13 +141,14 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
         <g>
           {(graph.links as L[]).map((link, i) => {
             const d = path(link as never) ?? "";
+            const sourceKind = (link.source as N).kind;
             const targetKind = (link.target as N).kind;
             return (
               <path
                 key={i}
                 d={d}
                 fill="none"
-                stroke={linkStroke(targetKind)}
+                stroke={linkStroke(sourceKind, targetKind)}
                 strokeWidth={Math.max(1, link.width ?? 1)}
               />
             );
@@ -154,10 +160,13 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
             const x1 = node.x1 ?? 0;
             const y0 = node.y0 ?? 0;
             const y1 = node.y1 ?? 0;
-            const labelX =
-              node.kind === "income" ? x0 - 6 : node.kind === "hub" ? (x0 + x1) / 2 : x1 + 6;
-            const anchor =
-              node.kind === "income" ? "end" : node.kind === "hub" ? "middle" : "start";
+            const left = isLeftNode(node.kind);
+            const labelX = left
+              ? x0 - 6
+              : node.kind === "hub"
+                ? (x0 + x1) / 2
+                : x1 + 6;
+            const anchor = left ? "end" : node.kind === "hub" ? "middle" : "start";
             return (
               <g key={i}>
                 <rect

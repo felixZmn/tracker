@@ -75,7 +75,9 @@ function labelXForSide(
 }
 
 /**
- * Build nodes and links: incomes → Cashflow hub → expenses + leftover/shortfall.
+ * Build nodes and links:
+ * - leftover: incomes → Cashflow hub → expenses + leftover (right)
+ * - shortfall: incomes + shortfall (left) → Cashflow hub → expenses
  */
 export function buildSankeyModel(data: SankeyCashflowInput): SankeyModel | null {
   const nodes: SankeyModelNode[] = [];
@@ -111,6 +113,23 @@ export function buildSankeyModel(data: SankeyCashflowInput): SankeyModel | null 
     links.push({ sourceId: id, targetId: HUB_ID, value });
   }
 
+  const leftover = BigInt(data.leftoverMinor);
+  if (leftover < 0n) {
+    const shortfall = -leftover;
+    const id = "left:shortfall";
+    const pos = labelXForSide("left", "Shortfall");
+    nodes.push({
+      id,
+      name: "Shortfall",
+      kind: "shortfall",
+      side: "left",
+      amountMinor: shortfall,
+      labelX: pos.x,
+      labelAnchor: pos.anchor,
+    });
+    links.push({ sourceId: id, targetId: HUB_ID, value: Number(shortfall) });
+  }
+
   for (const [index, expense] of data.expenses.entries()) {
     const value = linkValue(expense.amountMinor);
     if (value <= 0) {
@@ -130,7 +149,6 @@ export function buildSankeyModel(data: SankeyCashflowInput): SankeyModel | null 
     links.push({ sourceId: HUB_ID, targetId: id, value });
   }
 
-  const leftover = BigInt(data.leftoverMinor);
   if (leftover > 0n) {
     const id = "right:leftover";
     const pos = labelXForSide("right", "Leftover");
@@ -144,20 +162,6 @@ export function buildSankeyModel(data: SankeyCashflowInput): SankeyModel | null 
       labelAnchor: pos.anchor,
     });
     links.push({ sourceId: HUB_ID, targetId: id, value: Number(leftover) });
-  } else if (leftover < 0n) {
-    const shortfall = -leftover;
-    const id = "right:shortfall";
-    const pos = labelXForSide("right", "Shortfall");
-    nodes.push({
-      id,
-      name: "Shortfall",
-      kind: "shortfall",
-      side: "right",
-      amountMinor: shortfall,
-      labelX: pos.x,
-      labelAnchor: pos.anchor,
-    });
-    links.push({ sourceId: HUB_ID, targetId: id, value: Number(shortfall) });
   }
 
   if (links.length === 0) {
