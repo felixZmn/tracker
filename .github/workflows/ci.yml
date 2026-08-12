@@ -49,7 +49,7 @@ jobs:
           chmod +x scripts/prepare-image-dist.sh
           ./scripts/prepare-image-dist.sh
       - name: Upload app dist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-dist
           path: dist/
@@ -62,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download app dist artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: app-dist
           path: dist

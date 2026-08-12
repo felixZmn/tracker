@@ -87,7 +87,7 @@ export function HouseholdPanel() {
     }
   }
 
-  async function acceptPending(inviteId: string, _householdId: string) {
+  async function acceptPending(inviteId: string) {
     setError(null);
     const detailRes = await fetch(`/api/v1/invites/${inviteId}`);
     if (!detailRes.ok) {
@@ -123,7 +123,7 @@ export function HouseholdPanel() {
                 <button
                   type="button"
                   className="text-accent"
-                  onClick={() => void acceptPending(p.id, p.householdId)}
+                  onClick={() => void acceptPending(p.id)}
                 >
                   Accept help
                 </button>
