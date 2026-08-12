@@ -1,9 +1,4 @@
-import type {
-  Account,
-  Category,
-  Transaction,
-  User,
-} from "@prisma/client";
+import type { Account, Category, RecurringDefinition, Transaction, User } from "@prisma/client";
 
 /** Serialize bigint minor units as decimal strings for JSON APIs. */
 export function moneyToString(amountMinor: bigint): string {
@@ -20,9 +15,7 @@ export function serializeUser(user: User) {
   };
 }
 
-export function serializeAccount(
-  account: Account & { currentBalanceMinor?: bigint },
-) {
+export function serializeAccount(account: Account & { currentBalanceMinor?: bigint }) {
   return {
     id: account.id,
     name: account.name,
@@ -43,9 +36,29 @@ export function serializeCategory(category: Category) {
   };
 }
 
-export function serializeTransaction(tx: Transaction) {
+export function serializeTransaction(
+  tx: Transaction,
+  attribution?: {
+    owner?: Pick<User, "id" | "displayName" | "email"> | null;
+    recordedBy?: Pick<User, "id" | "displayName" | "email"> | null;
+    lastUpdatedBy?: Pick<User, "id" | "displayName" | "email"> | null;
+  },
+) {
+  const attrUser = (u: Pick<User, "id" | "displayName" | "email"> | null | undefined) =>
+    u
+      ? {
+          id: u.id,
+          name: u.displayName ?? null,
+          email: u.email ?? null,
+        }
+      : undefined;
+
   return {
     id: tx.id,
+    userId: tx.userId,
+    createdByUserId: tx.createdByUserId,
+    updatedByUserId: tx.updatedByUserId,
+    createdViaProxy: tx.createdViaProxy,
     type: tx.type,
     title: tx.title,
     description: tx.description,
@@ -58,6 +71,48 @@ export function serializeTransaction(tx: Transaction) {
     householdId: tx.householdId,
     splitOverride: tx.splitOverride ?? null,
     voidedAt: tx.voidedAt?.toISOString() ?? null,
+    ...(attribution?.owner ? { owner: attrUser(attribution.owner) } : {}),
+    ...(attribution?.recordedBy ? { recordedBy: attrUser(attribution.recordedBy) } : {}),
+    ...(attribution?.lastUpdatedBy ? { lastUpdatedBy: attrUser(attribution.lastUpdatedBy) } : {}),
+  };
+}
+
+export function serializeRecurring(
+  definition: RecurringDefinition,
+  attribution?: {
+    owner?: Pick<User, "id" | "displayName" | "email"> | null;
+    recordedBy?: Pick<User, "id" | "displayName" | "email"> | null;
+    lastUpdatedBy?: Pick<User, "id" | "displayName" | "email"> | null;
+  },
+) {
+  const attrUser = (user: Pick<User, "id" | "displayName" | "email"> | null | undefined) =>
+    user
+      ? {
+          id: user.id,
+          name: user.displayName ?? null,
+          email: user.email ?? null,
+        }
+      : undefined;
+
+  return {
+    id: definition.id,
+    userId: definition.userId,
+    createdByUserId: definition.createdByUserId,
+    updatedByUserId: definition.updatedByUserId,
+    kind: definition.kind,
+    title: definition.title,
+    description: definition.description,
+    amountMinor: moneyToString(definition.amountMinor),
+    currency: definition.currency,
+    accountId: definition.accountId,
+    categoryId: definition.categoryId,
+    householdId: definition.householdId,
+    splitOverride: definition.splitOverride ?? null,
+    dayOfMonth: definition.dayOfMonth,
+    active: definition.active,
+    ...(attribution?.owner ? { owner: attrUser(attribution.owner) } : {}),
+    ...(attribution?.recordedBy ? { recordedBy: attrUser(attribution.recordedBy) } : {}),
+    ...(attribution?.lastUpdatedBy ? { lastUpdatedBy: attrUser(attribution.lastUpdatedBy) } : {}),
   };
 }
 

@@ -35,10 +35,15 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
   const [effectiveAt, setEffectiveAt] = useState(() => toDateTimeLocalValue());
   const [households, setHouseholds] = useState<{ id: string; name: string }[]>([]);
   const [householdId, setHouseholdId] = useState("");
+  const [meId, setMeId] = useState("");
+  const [ownerUserId, setOwnerUserId] = useState("");
+  const [members, setMembers] = useState<{ userId: string; label?: string }[]>([]);
   const [overrideShares, setOverrideShares] = useState<
     { userId: string; shareBps: number; label?: string }[]
   >([]);
   const [useOverride, setUseOverride] = useState(false);
+  const [myAccounts, setMyAccounts] = useState<ApiAccount[]>([]);
+  const [myCategories, setMyCategories] = useState<ApiCategory[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,14 +52,19 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
 
     void (async () => {
       try {
-        const [accRes, catRes, hhRes] = await Promise.all([
+        const [accRes, catRes, hhRes, meRes] = await Promise.all([
           apiFetch<{ items: ApiAccount[] }>("/api/v1/accounts"),
           apiFetch<{ items: ApiCategory[] }>("/api/v1/categories"),
           apiFetch<{ items: { id: string; name: string }[] }>("/api/v1/households"),
+          apiFetch<{ id: string }>("/api/v1/me"),
         ]);
+        setMyAccounts(accRes.items);
+        setMyCategories(catRes.items);
         setAccounts(accRes.items);
         setCategories(catRes.items);
         setHouseholds(hhRes.items);
+        setMeId(meRes.id);
+        setOwnerUserId(meRes.id);
         const defaultAcc =
           accRes.items.find((a) => a.isDefault) ?? accRes.items[0];
         if (defaultAcc) setAccountId(defaultAcc.id);
@@ -125,6 +135,10 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
             categoryId,
             effectiveAt: iso,
             householdId: householdId || undefined,
+            ownerUserId:
+              householdId && ownerUserId && ownerUserId !== meId
+                ? ownerUserId
+                : undefined,
             splitOverride:
               householdId && useOverride
                 ? overrideShares.map(({ userId, shareBps }) => ({
@@ -147,7 +161,7 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/30 p-4 sm:items-center"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -157,8 +171,9 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-soft border border-line bg-surface p-5 shadow-soft sm:p-6"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-soft border border-line bg-surface shadow-soft"
       >
+        <div className="min-h-0 overflow-y-auto p-5 sm:p-6">
         <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
           Add transaction
         </h2>
@@ -276,24 +291,36 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
                 const id = e.target.value;
                 setHouseholdId(id);
                 setUseOverride(false);
+                setOwnerUserId(meId);
+                setAccounts(myAccounts);
+                setCategories(myCategories);
+                const defaultAcc =
+                  myAccounts.find((a) => a.isDefault) ?? myAccounts[0];
+                if (defaultAcc) setAccountId(defaultAcc.id);
                 if (!id) {
                   setOverrideShares([]);
+                  setMembers([]);
                   return;
                 }
                 try {
                   const hist = await apiFetch<{
-                    items: { shares: { userId: string; shareBps: number }[]; effectiveTo: string | null }[];
+                    items: {
+                      shares: { userId: string; shareBps: number }[];
+                      effectiveTo: string | null;
+                    }[];
                   }>(`/api/v1/households/${id}/split-ratios`);
                   const current =
                     hist.items.find((v) => v.effectiveTo === null) ?? hist.items[0];
-                  setOverrideShares(
-                    (current?.shares ?? []).map((s) => ({
-                      userId: s.userId,
-                      shareBps: s.shareBps,
-                    })),
-                  );
+                  const shares = (current?.shares ?? []).map((s) => ({
+                    userId: s.userId,
+                    shareBps: s.shareBps,
+                    label: s.userId === meId ? "You" : s.userId.slice(0, 8),
+                  }));
+                  setOverrideShares(shares);
+                  setMembers(shares.map((s) => ({ userId: s.userId, label: s.label })));
                 } catch {
                   setOverrideShares([]);
+                  setMembers([]);
                 }
               }}
               className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
@@ -307,6 +334,55 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
               ))}
             </select>
           </label>
+
+          {householdId && type === "expense" ? (
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Expense for</span>
+              <select
+                value={ownerUserId || meId}
+                onChange={async (e) => {
+                  const next = e.target.value;
+                  setOwnerUserId(next);
+                  if (!householdId || next === meId) {
+                    setAccounts(myAccounts);
+                    setCategories(myCategories);
+                    const defaultAcc =
+                      myAccounts.find((a) => a.isDefault) ?? myAccounts[0];
+                    if (defaultAcc) setAccountId(defaultAcc.id);
+                    return;
+                  }
+                  try {
+                    const [accRes, catRes] = await Promise.all([
+                      apiFetch<{ items: ApiAccount[] }>(
+                        `/api/v1/households/${householdId}/members/${next}/accounts`,
+                      ),
+                      apiFetch<{ items: ApiCategory[] }>(
+                        `/api/v1/households/${householdId}/members/${next}/categories?kind=expense`,
+                      ),
+                    ]);
+                    setAccounts(accRes.items);
+                    setCategories(catRes.items);
+                    setAccountId(accRes.items[0]?.id ?? "");
+                    setCategoryId(catRes.items[0]?.id ?? "");
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to load member accounts",
+                    );
+                  }
+                }}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+                data-testid="expense-for"
+              >
+                {members.map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.userId === meId ? "Yourself" : (m.label ?? m.userId)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
 
           {householdId ? (
             <label className="flex items-center gap-2 text-sm text-muted">
@@ -346,6 +422,7 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );

@@ -96,7 +96,7 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/30 p-4 sm:items-center"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -106,8 +106,9 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-soft border border-line bg-surface p-5 shadow-soft sm:p-6"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-soft border border-line bg-surface shadow-soft"
       >
+        <div className="min-h-0 overflow-y-auto p-5 sm:p-6">
         <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
           Transfer between accounts
         </h2>
@@ -204,6 +205,7 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );

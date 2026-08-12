@@ -37,7 +37,37 @@ export async function cleanupUser(userId: string) {
   });
   const householdIds = [...new Set(memberships.map((m) => m.householdId))];
 
-  await prisma.transaction.deleteMany({ where: { userId } });
+  const recurringOwned = await prisma.recurringDefinition.findMany({
+    where: {
+      OR: [{ userId }, { createdByUserId: userId }, { updatedByUserId: userId }],
+    },
+    select: { id: true },
+  });
+  const defIds = recurringOwned.map((d) => d.id);
+
+  await prisma.recurringOccurrence.deleteMany({
+    where: {
+      transaction: {
+        OR: [{ userId }, { createdByUserId: userId }, { updatedByUserId: userId }],
+      },
+    },
+  });
+
+  if (defIds.length) {
+    await prisma.recurringOccurrence.deleteMany({
+      where: { definitionId: { in: defIds } },
+    });
+    await prisma.recurringDefinition.deleteMany({
+      where: { id: { in: defIds } },
+    });
+  }
+
+  await prisma.transaction.deleteMany({
+    where: {
+      OR: [{ userId }, { createdByUserId: userId }, { updatedByUserId: userId }],
+    },
+  });
+
   for (const householdId of householdIds) {
     await prisma.transaction.deleteMany({ where: { householdId } });
     await prisma.settlementTransfer.deleteMany({
@@ -49,6 +79,7 @@ export async function cleanupUser(userId: string) {
     });
     await prisma.splitRatioVersion.deleteMany({ where: { householdId } });
     await prisma.householdInvite.deleteMany({ where: { householdId } });
+    await prisma.recurringDefinition.deleteMany({ where: { householdId } });
     await prisma.householdMembership.deleteMany({ where: { householdId } });
     await prisma.household.deleteMany({ where: { id: householdId } });
   }

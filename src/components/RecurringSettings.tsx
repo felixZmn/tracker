@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   apiFetch,
@@ -16,10 +16,19 @@ type RecurringSettingsProps = {
   categories: ApiCategory[];
 };
 
+function attrLabel(user?: {
+  id: string;
+  name: string | null;
+  email: string | null;
+} | null) {
+  if (!user) return null;
+  return user.name || user.email || user.id.slice(0, 8);
+}
+
 export function RecurringSettings({
   initialItems,
-  accounts,
-  categories,
+  accounts: initialAccounts,
+  categories: initialCategories,
 }: RecurringSettingsProps) {
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
@@ -28,11 +37,47 @@ export function RecurringSettings({
   const [kind, setKind] = useState<"income" | "expense">("expense");
   const [title, setTitle] = useState("");
   const [amountMajor, setAmountMajor] = useState("");
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [myAccounts] = useState(initialAccounts);
+  const [myCategories] = useState(initialCategories);
+  const [accounts, setAccounts] = useState(initialAccounts);
+  const [categories, setCategories] = useState(initialCategories);
+  const [accountId, setAccountId] = useState(initialAccounts[0]?.id ?? "");
   const [categoryId, setCategoryId] = useState("");
   const [dayOfMonth, setDayOfMonth] = useState("1");
+  const [households, setHouseholds] = useState<{ id: string; name: string }[]>(
+    [],
+  );
+  const [householdId, setHouseholdId] = useState("");
+  const [meId, setMeId] = useState("");
+  const [ownerUserId, setOwnerUserId] = useState("");
+  const [members, setMembers] = useState<{ userId: string; label?: string }[]>(
+    [],
+  );
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [hhRes, meRes] = await Promise.all([
+          apiFetch<{ items: { id: string; name: string }[] }>("/api/v1/households"),
+          apiFetch<{ id: string }>("/api/v1/me"),
+        ]);
+        setHouseholds(hhRes.items);
+        setMeId(meRes.id);
+        setOwnerUserId(meRes.id);
+      } catch {
+        /* form still usable for personal rules */
+      }
+    })();
+  }, []);
 
   const filteredCategories = categories.filter((c) => c.kind === kind);
+
+  useEffect(() => {
+    const matching = categories.filter((c) => c.kind === kind);
+    if (!matching.some((c) => c.id === categoryId)) {
+      setCategoryId(matching[0]?.id ?? "");
+    }
+  }, [kind, categories, categoryId]);
 
   function majorToMinorString(major: string): string {
     const trimmed = major.trim();
@@ -47,9 +92,38 @@ export function RecurringSettings({
     return combined;
   }
 
+  async function resetOwnerToSelf() {
+    setOwnerUserId(meId);
+    setAccounts(myAccounts);
+    setCategories(myCategories);
+    const defaultAcc = myAccounts.find((a) => a.isDefault) ?? myAccounts[0];
+    if (defaultAcc) setAccountId(defaultAcc.id);
+  }
+
+  async function loadMemberResources(nextOwnerId: string, hhId: string) {
+    if (!hhId || nextOwnerId === meId) {
+      await resetOwnerToSelf();
+      return;
+    }
+    const [accRes, catRes] = await Promise.all([
+      apiFetch<{ items: ApiAccount[] }>(
+        `/api/v1/households/${hhId}/members/${nextOwnerId}/accounts`,
+      ),
+      apiFetch<{ items: ApiCategory[] }>(
+        `/api/v1/households/${hhId}/members/${nextOwnerId}/categories?kind=expense`,
+      ),
+    ]);
+    setAccounts(accRes.items);
+    setCategories(catRes.items);
+    setAccountId(accRes.items[0]?.id ?? "");
+    setCategoryId(catRes.items[0]?.id ?? "");
+  }
+
   function refresh() {
     startTransition(async () => {
-      const res = await apiFetch<{ items: ApiRecurringDefinition[] }>("/api/v1/recurring");
+      const res = await apiFetch<{ items: ApiRecurringDefinition[] }>(
+        "/api/v1/recurring",
+      );
       setItems(res.items);
       router.refresh();
     });
@@ -70,6 +144,14 @@ export function RecurringSettings({
             categoryId: categoryId || filteredCategories[0]?.id,
             dayOfMonth: Number(dayOfMonth),
             active: true,
+            householdId: householdId || undefined,
+            ownerUserId:
+              householdId &&
+              kind === "expense" &&
+              ownerUserId &&
+              ownerUserId !== meId
+                ? ownerUserId
+                : undefined,
           }),
         });
         setTitle("");
@@ -120,45 +202,62 @@ export function RecurringSettings({
           {items.length === 0 ? (
             <li className="px-4 py-3 text-sm text-muted">No recurring rules yet.</li>
           ) : (
-            items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium text-ink">
-                    {item.title}
-                    {!item.active ? (
-                      <span className="ml-2 rounded-full bg-black/[0.06] px-2 py-0.5 text-xs text-muted">
-                        Paused
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {item.kind} · day {item.dayOfMonth} ·{" "}
-                    {formatMoneyDisplay(item.amountMinor, item.currency)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => toggleActive(item)}
-                    className="text-xs text-accent hover:underline"
-                  >
-                    {item.active ? "Pause" : "Resume"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => onDelete(item.id)}
-                    className="text-xs text-danger hover:underline"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))
+            items.map((item) => {
+              const ownerName = attrLabel(item.owner);
+              const recorderName = attrLabel(item.recordedBy);
+              const isProxy =
+                Boolean(item.userId) &&
+                Boolean(item.createdByUserId) &&
+                item.userId !== item.createdByUserId;
+              return (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-ink">
+                      {item.title}
+                      {!item.active ? (
+                        <span className="ml-2 rounded-full bg-black/[0.06] px-2 py-0.5 text-xs text-muted">
+                          Paused
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {item.kind} · day {item.dayOfMonth} ·{" "}
+                      {formatMoneyDisplay(item.amountMinor, item.currency)}
+                      {item.householdId ? " · household" : ""}
+                      {isProxy
+                        ? ownerName
+                          ? ` · for ${ownerName}`
+                          : " · for another member"
+                        : ""}
+                      {isProxy && recorderName
+                        ? ` · recorded by ${recorderName}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => toggleActive(item)}
+                      className="text-xs text-accent hover:underline"
+                    >
+                      {item.active ? "Pause" : "Resume"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => onDelete(item.id)}
+                      className="text-xs text-danger hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              );
+            })
           )}
         </ul>
       </section>
@@ -178,7 +277,12 @@ export function RecurringSettings({
                     ? "bg-accent text-white"
                     : "bg-black/[0.04] text-ink hover:bg-black/[0.06]"
                 }`}
-                onClick={() => setKind(t)}
+                onClick={() => {
+                  setKind(t);
+                  if (t === "income") {
+                    void resetOwnerToSelf();
+                  }
+                }}
               >
                 {t}
               </button>
@@ -205,6 +309,81 @@ export function RecurringSettings({
               className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
             />
           </label>
+
+          <label className="block">
+            <span className="text-xs font-medium text-muted">Household</span>
+            <select
+              value={householdId}
+              onChange={async (e) => {
+                const id = e.target.value;
+                setHouseholdId(id);
+                setError(null);
+                if (!id) {
+                  setMembers([]);
+                  await resetOwnerToSelf();
+                  return;
+                }
+                try {
+                  const hist = await apiFetch<{
+                    items: {
+                      shares: { userId: string; shareBps: number }[];
+                      effectiveTo: string | null;
+                    }[];
+                  }>(`/api/v1/households/${id}/split-ratios`);
+                  const current =
+                    hist.items.find((v) => v.effectiveTo === null) ?? hist.items[0];
+                  const shares = (current?.shares ?? []).map((s) => ({
+                    userId: s.userId,
+                    label: s.userId === meId ? "You" : s.userId.slice(0, 8),
+                  }));
+                  setMembers(shares);
+                  await resetOwnerToSelf();
+                } catch {
+                  setMembers([]);
+                }
+              }}
+              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              aria-label="Household"
+            >
+              <option value="">Personal only</option>
+              {households.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {householdId && kind === "expense" ? (
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Expense for</span>
+              <select
+                value={ownerUserId || meId}
+                onChange={async (e) => {
+                  const next = e.target.value;
+                  setOwnerUserId(next);
+                  setError(null);
+                  try {
+                    await loadMemberResources(next, householdId);
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : "Failed to load member accounts",
+                    );
+                  }
+                }}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+                data-testid="recurring-expense-for"
+              >
+                {members.map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.userId === meId ? "Yourself" : (m.label ?? m.userId)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
 
           <label className="block">
             <span className="text-xs font-medium text-muted">Account</span>

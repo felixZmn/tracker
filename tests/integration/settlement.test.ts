@@ -24,20 +24,23 @@ describe("settlement", () => {
     const invite = await createInvite(a.user.id, hh.id, b.user.email!);
     await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
 
-    const yearMonth = "2026-08";
+    const effectiveAt = new Date();
+    const yearMonth = `${effectiveAt.getUTCFullYear()}-${String(
+      effectiveAt.getUTCMonth() + 1,
+    ).padStart(2, "0")}`;
     const tx = await createTransaction(a.user.id, {
       type: "expense",
       title: "Rent",
       amountMinor: "10000",
       accountId: a.account.id,
       categoryId: a.expenseCat.id,
-      effectiveAt: "2026-08-10T12:00:00.000Z",
+      effectiveAt,
       householdId: hh.id,
     });
 
-    await expect(
-      removeHouseholdMember(a.user.id, hh.id, a.user.id),
-    ).rejects.toMatchObject({ code: "conflict" });
+    await expect(removeHouseholdMember(a.user.id, hh.id, a.user.id)).rejects.toMatchObject({
+      code: "conflict",
+    });
 
     const settled = await settleHouseholdMonth(a.user.id, hh.id, yearMonth);
     expect(settled.transfers.length).toBe(1);
@@ -67,18 +70,22 @@ describe("settlement", () => {
     const invite = await createInvite(a.user.id, hh.id, b.user.email!);
     await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
     // Date must be after accept so the 50/50 split (not the pre-accept 100% creator split) applies.
+    const effectiveAt = new Date();
+    const yearMonth = `${effectiveAt.getUTCFullYear()}-${String(
+      effectiveAt.getUTCMonth() + 1,
+    ).padStart(2, "0")}`;
     await createTransaction(a.user.id, {
       type: "expense",
       title: "Groceries",
       amountMinor: "2000",
       accountId: a.account.id,
       categoryId: a.expenseCat.id,
-      effectiveAt: new Date().toISOString(),
+      effectiveAt,
       householdId: hh.id,
     });
 
-    await expect(
-      settleHouseholdMonth(a.user.id, hh.id, "2026-08"),
-    ).rejects.toMatchObject({ code: "validation_error" });
+    await expect(settleHouseholdMonth(a.user.id, hh.id, yearMonth)).rejects.toMatchObject({
+      code: "validation_error",
+    });
   });
 });

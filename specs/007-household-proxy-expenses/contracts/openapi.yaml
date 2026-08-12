@@ -1,0 +1,453 @@
+openapi: 3.1.0
+info:
+  title: Tracker API — 007 Household Proxy Expenses
+  version: 0.7.0
+  description: |
+    Contract deltas for feature 007. Extends `/api/v1` transaction and recurring surfaces.
+    Money fields remain integer minor-unit strings. Session (OIDC) auth required.
+    Payer/owner is `userId`; recorder is `createdByUserId` / `updatedByUserId`.
+servers:
+  - url: /api/v1
+
+paths:
+  /transactions:
+    post:
+      summary: Create transaction (optionally for another household member)
+      operationId: createTransactionProxy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Validation error (e.g. proxy without householdId, income proxy)
+        "403":
+          description: Forbidden (not co-members, or account/category not owner’s)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    get:
+      summary: List my transactions (unchanged ownership filter)
+      operationId: listMyTransactions
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+
+  /transactions/{transactionId}:
+    get:
+      summary: Get transaction by id (owner, or non-owner only if shared-list mutate rules pass)
+      description: |
+        Owner may always GET their transaction.
+        A non-owner may GET by id only when shared-list mutate rules pass
+        (household-tagged for a household both belong to, or createdViaProxy,
+        with active co-membership)—same gate as PATCH/DELETE.
+        Does not grant listing of another user’s personal ledger.
+      operationId: getTransaction
+      parameters:
+        - $ref: "#/components/parameters/transactionId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "403":
+          description: Forbidden (not owner and shared-list mutate rules fail)
+        "404":
+          description: Not found
+    patch:
+      summary: Update transaction (owner or shared-list co-member)
+      operationId: patchTransactionSharedList
+      parameters:
+        - $ref: "#/components/parameters/transactionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "403":
+          description: Forbidden (e.g. co-member on self-entered personal untagged)
+        "404":
+          description: Not found
+    delete:
+      summary: Void transaction (owner or shared-list co-member)
+      operationId: voidTransactionSharedList
+      parameters:
+        - $ref: "#/components/parameters/transactionId"
+      responses:
+        "200":
+          description: Voided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+
+  /recurring:
+    post:
+      summary: Create recurring definition (household expense may designate other member)
+      operationId: createRecurringProxy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringDefinition"
+        "400":
+          description: Validation error
+        "403":
+          description: Forbidden
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /recurring/{definitionId}:
+    patch:
+      summary: Update recurring definition (incl. designated owner for household expense)
+      operationId: patchRecurringProxy
+      parameters:
+        - $ref: "#/components/parameters/definitionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecurringPatch"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecurringDefinition"
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+
+  /households/{householdId}/members/{userId}/accounts:
+    get:
+      summary: List usable accounts for a co-member (proxy expense entry)
+      operationId: listCoMemberAccounts
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - $ref: "#/components/parameters/userId"
+      responses:
+        "200":
+          description: OK — only when both session user and target are active members
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AccountSummary"
+        "403":
+          description: Forbidden
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /households/{householdId}/members/{userId}/categories:
+    get:
+      summary: List expense categories for a co-member (proxy expense entry)
+      operationId: listCoMemberCategories
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - $ref: "#/components/parameters/userId"
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [expense]
+            default: expense
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CategorySummary"
+        "403":
+          description: Forbidden
+
+components:
+  parameters:
+    transactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema: { type: string }
+    definitionId:
+      name: definitionId
+      in: path
+      required: true
+      schema: { type: string }
+    householdId:
+      name: householdId
+      in: path
+      required: true
+      schema: { type: string }
+    userId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Not authenticated
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+
+  schemas:
+    MoneyMinor:
+      type: string
+      pattern: "^-?[0-9]+$"
+      description: Integer minor units as decimal string
+
+    CurrencyCode:
+      type: string
+      minLength: 3
+      maxLength: 3
+
+    AccountSummary:
+      type: object
+      required: [id, name, currency]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        archivedAt: { type: string, format: date-time, nullable: true }
+
+    CategorySummary:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind:
+          type: string
+          enum: [income, expense]
+
+    AttributionUser:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        name: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+
+    Transaction:
+      type: object
+      required:
+        [
+          id,
+          type,
+          title,
+          amountMinor,
+          currency,
+          accountId,
+          effectiveAt,
+          userId,
+          createdByUserId,
+          updatedByUserId,
+          createdViaProxy,
+        ]
+      properties:
+        id: { type: string }
+        userId:
+          type: string
+          description: Designated owner/payer
+        createdByUserId:
+          type: string
+          description: Who recorded the expense
+        updatedByUserId:
+          type: string
+          description: Who last changed the expense
+        createdViaProxy: { type: boolean }
+        type:
+          type: string
+          enum: [income, expense, settlement, transfer]
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        accountId: { type: string }
+        categoryId: { type: string, nullable: true }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string, nullable: true }
+        splitOverride: { type: array, nullable: true, items: { type: object } }
+        voidedAt: { type: string, format: date-time, nullable: true }
+        owner:
+          $ref: "#/components/schemas/AttributionUser"
+        recordedBy:
+          $ref: "#/components/schemas/AttributionUser"
+        lastUpdatedBy:
+          $ref: "#/components/schemas/AttributionUser"
+
+    TransactionCreate:
+      type: object
+      required: [type, title, amountMinor, accountId, categoryId, effectiveAt]
+      properties:
+        type:
+          type: string
+          enum: [income, expense]
+        title: { type: string, minLength: 1 }
+        description: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string }
+        ownerUserId:
+          type: string
+          description: >
+            Designated owner/payer. Defaults to session user. When different from
+            session user, type must be expense and householdId is required.
+        splitOverride:
+          type: array
+          items: { type: object }
+
+    TransactionPatch:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        accountId: { type: string }
+        categoryId: { type: string, nullable: true }
+        effectiveAt: { type: string, format: date-time }
+        householdId: { type: string, nullable: true }
+        splitOverride:
+          type: array
+          nullable: true
+          items: { type: object }
+
+    RecurringDefinition:
+      type: object
+      required:
+        [
+          id,
+          userId,
+          createdByUserId,
+          updatedByUserId,
+          kind,
+          title,
+          amountMinor,
+          currency,
+          accountId,
+          categoryId,
+          dayOfMonth,
+          active,
+        ]
+      properties:
+        id: { type: string }
+        userId:
+          type: string
+          description: Designated owner for generated transactions
+        createdByUserId: { type: string }
+        updatedByUserId: { type: string }
+        kind:
+          type: string
+          enum: [income, expense]
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        householdId: { type: string, nullable: true }
+        dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
+        active: { type: boolean }
+        splitOverride: { type: array, nullable: true, items: { type: object } }
+
+    RecurringCreate:
+      type: object
+      required:
+        [kind, title, amountMinor, accountId, categoryId, dayOfMonth]
+      properties:
+        kind:
+          type: string
+          enum: [income, expense]
+        title: { type: string }
+        description: { type: string }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
+        householdId: { type: string }
+        ownerUserId:
+          type: string
+          description: >
+            Designated owner. Defaults to session user. For another member,
+            householdId required and kind must be expense.
+        active: { type: boolean, default: true }
+        splitOverride:
+          type: array
+          items: { type: object }
+
+    RecurringPatch:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string, nullable: true }
+        amountMinor: { $ref: "#/components/schemas/MoneyMinor" }
+        accountId: { type: string }
+        categoryId: { type: string }
+        dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
+        householdId: { type: string, nullable: true }
+        ownerUserId: { type: string }
+        active: { type: boolean }
+        splitOverride:
+          type: array
+          nullable: true
+          items: { type: object }

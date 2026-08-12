@@ -19,6 +19,16 @@ const CRITICAL_002 = [
   "/recurring",
 ];
 
+const CRITICAL_007 = [
+  "/transactions",
+  "/recurring",
+  "/households/{householdId}/members/{userId}/accounts",
+  "/households/{householdId}/members/{userId}/categories",
+  "ownerUserId",
+  "createdViaProxy",
+  "createdByUserId",
+];
+
 describe("openapi smoke", () => {
   it("lists critical 001 paths", () => {
     const yaml = readFileSync(
@@ -36,6 +46,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_002) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 007 paths and attribution fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/007-household-proxy-expenses/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_007) {
       expect(yaml).toContain(path);
     }
   });

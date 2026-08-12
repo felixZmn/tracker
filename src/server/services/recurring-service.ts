@@ -1,11 +1,13 @@
-import type { RecurringDefinition } from "@prisma/client";
+import { Prisma, type RecurringDefinition } from "@prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import {
+  assertShareBpsTotal,
   getHouseholdForMember,
   type ShareBpsInput,
 } from "@/src/server/services/household-service";
+import { assertActiveCoMembers } from "@/src/server/services/household-proxy-authz";
 import { MoneyMinorSchema, DayOfMonthSchema } from "@/src/lib/schemas";
 import { assertPositiveMinor } from "@/src/server/domain/money";
 import {
@@ -14,7 +16,7 @@ import {
   shouldSkipMonthOnActivate,
 } from "@/src/server/domain/recurring-schedule";
 import { markSettlementsStaleForHouseholdMonth } from "@/src/server/services/settlement-service";
-import { moneyToString } from "@/src/server/api/serialize";
+import { serializeRecurring } from "@/src/server/api/serialize";
 
 export type CreateRecurringInput = {
   kind: "income" | "expense";
@@ -24,6 +26,7 @@ export type CreateRecurringInput = {
   accountId: string;
   categoryId: string;
   householdId?: string | null;
+  ownerUserId?: string | null;
   dayOfMonth: number;
   active?: boolean;
   splitOverride?: ShareBpsInput[] | null;
@@ -37,6 +40,9 @@ export type PatchRecurringInput = {
   categoryId?: string;
   dayOfMonth?: number;
   active?: boolean;
+  ownerUserId?: string | null;
+  householdId?: string | null;
+  splitOverride?: ShareBpsInput[] | null;
 };
 
 function parsePositiveAmount(raw: string | number | bigint): bigint {
@@ -103,14 +109,16 @@ export async function listRecurringDefinitions(userId: string) {
       deletedAt: null,
       OR: [{ userId, householdId: null }, { householdId: { in: householdIds } }],
     },
+    include: {
+      user: { select: { id: true, displayName: true, email: true } },
+      createdBy: { select: { id: true, displayName: true, email: true } },
+      updatedBy: { select: { id: true, displayName: true, email: true } },
+    },
     orderBy: [{ active: "desc" }, { createdAt: "desc" }],
   });
 }
 
-export async function createRecurringDefinition(
-  userId: string,
-  input: CreateRecurringInput,
-) {
+export async function createRecurringDefinition(actorUserId: string, input: CreateRecurringInput) {
   const title = sanitizeText(input.title, { maxLength: 200 });
   const description = sanitizeOptionalText(input.description ?? undefined, {
     maxLength: 2000,
@@ -118,25 +126,53 @@ export async function createRecurringDefinition(
   const amountMinor = parsePositiveAmount(input.amountMinor);
   const dayOfMonth = DayOfMonthSchema.parse(input.dayOfMonth);
   const active = input.active !== false;
+  const ownerUserId = input.ownerUserId?.trim() || actorUserId;
+  const isProxy = ownerUserId !== actorUserId;
+
+  if (input.splitOverride) {
+    if (!input.householdId) {
+      throw new ServiceError("validation_error", "splitOverride requires a household");
+    }
+    assertShareBpsTotal(input.splitOverride);
+  }
+
+  if (isProxy) {
+    if (input.kind !== "expense") {
+      throw new ServiceError(
+        "validation_error",
+        "Only expense recurring definitions can be created for another member",
+      );
+    }
+    if (!input.householdId) {
+      throw new ServiceError(
+        "validation_error",
+        "householdId is required when designating another owner",
+      );
+    }
+  }
 
   return prisma.$transaction(async (db) => {
-    const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!user.currency) {
+    if (isProxy && input.householdId) {
+      await assertActiveCoMembers(actorUserId, ownerUserId, input.householdId);
+    }
+
+    const owner = await db.user.findUniqueOrThrow({ where: { id: ownerUserId } });
+    if (!owner.currency) {
       throw new ServiceError("validation_error", "Set your currency before creating recurring");
     }
 
     const account = await db.account.findFirst({
-      where: { id: input.accountId, userId, archivedAt: null },
+      where: { id: input.accountId, userId: ownerUserId, archivedAt: null },
     });
     if (!account) {
       throw new ServiceError("not_found", "Account not found");
     }
-    if (account.currency !== user.currency) {
+    if (account.currency !== owner.currency) {
       throw new ServiceError("validation_error", "Account currency mismatch");
     }
 
     const category = await db.category.findFirst({
-      where: { id: input.categoryId, userId, archivedAt: null },
+      where: { id: input.categoryId, userId: ownerUserId, archivedAt: null },
     });
     if (!category) {
       throw new ServiceError("not_found", "Category not found");
@@ -148,26 +184,36 @@ export async function createRecurringDefinition(
     let householdId: string | null = null;
     if (input.householdId) {
       const membership = await db.householdMembership.findFirst({
-        where: { householdId: input.householdId, userId, status: "active" },
+        where: { householdId: input.householdId, userId: ownerUserId, status: "active" },
         include: { household: true },
       });
       if (!membership) {
         throw new ServiceError("forbidden", "Not a household member");
       }
-      if (membership.household.currency !== user.currency) {
+      if (!isProxy) {
+        await getHouseholdForMember(actorUserId, input.householdId);
+      }
+      if (membership.household.currency !== owner.currency) {
         throw new ServiceError("validation_error", "Household currency must match your currency");
       }
       householdId = input.householdId;
+    } else if (isProxy) {
+      throw new ServiceError(
+        "validation_error",
+        "Personal recurring cannot designate another owner",
+      );
     }
 
     return db.recurringDefinition.create({
       data: {
-        userId,
+        userId: ownerUserId,
+        createdByUserId: actorUserId,
+        updatedByUserId: actorUserId,
         kind: input.kind,
         title,
         description: description ?? null,
         amountMinor,
-        currency: user.currency,
+        currency: owner.currency,
         accountId: account.id,
         categoryId: category.id,
         householdId,
@@ -180,11 +226,11 @@ export async function createRecurringDefinition(
 }
 
 export async function patchRecurringDefinition(
-  userId: string,
+  actorUserId: string,
   definitionId: string,
   input: PatchRecurringInput,
 ) {
-  const existing = await getRecurringForAuthz(userId, definitionId);
+  const existing = await getRecurringForAuthz(actorUserId, definitionId);
 
   const data: {
     title?: string;
@@ -194,7 +240,11 @@ export async function patchRecurringDefinition(
     categoryId?: string;
     dayOfMonth?: number;
     active?: boolean;
-  } = {};
+    userId?: string;
+    householdId?: string | null;
+    splitOverride?: ShareBpsInput[] | null;
+    updatedByUserId: string;
+  } = { updatedByUserId: actorUserId };
 
   if (input.title !== undefined) {
     data.title = sanitizeText(input.title, { maxLength: 200 });
@@ -216,31 +266,118 @@ export async function patchRecurringDefinition(
   }
 
   return prisma.$transaction(async (db) => {
-    if (input.accountId !== undefined) {
-      const account = await db.account.findFirst({
-        where: { id: input.accountId, userId: existing.userId, archivedAt: null },
-      });
-      if (!account) {
-        throw new ServiceError("not_found", "Account not found");
-      }
-      data.accountId = account.id;
+    const ownerUserId =
+      input.ownerUserId === undefined || input.ownerUserId === null
+        ? existing.userId
+        : input.ownerUserId.trim();
+    if (!ownerUserId) {
+      throw new ServiceError("validation_error", "ownerUserId is required");
     }
-    if (input.categoryId !== undefined) {
-      const category = await db.category.findFirst({
-        where: { id: input.categoryId, userId: existing.userId, archivedAt: null },
-      });
-      if (!category) {
-        throw new ServiceError("not_found", "Category not found");
-      }
-      if (category.kind !== existing.kind) {
-        throw new ServiceError("validation_error", "Category kind must match recurring kind");
-      }
-      data.categoryId = category.id;
+    const householdId = input.householdId !== undefined ? input.householdId : existing.householdId;
+
+    if (
+      existing.kind === "income" &&
+      input.ownerUserId !== undefined &&
+      input.ownerUserId !== null &&
+      ownerUserId !== actorUserId
+    ) {
+      throw new ServiceError(
+        "validation_error",
+        "Recurring income cannot be designated for another member",
+      );
     }
 
+    if (!householdId && ownerUserId !== actorUserId) {
+      throw new ServiceError(
+        "validation_error",
+        "Personal recurring definitions must be owned by the acting user",
+      );
+    }
+    if (householdId) {
+      await assertActiveCoMembers(actorUserId, ownerUserId, householdId);
+    }
+
+    const owner = await db.user.findUnique({
+      where: { id: ownerUserId },
+    });
+    if (!owner?.currency) {
+      throw new ServiceError("validation_error", "Designated owner must have a currency set");
+    }
+    if (owner.currency !== existing.currency) {
+      throw new ServiceError(
+        "validation_error",
+        "Designated owner currency must match recurring currency",
+      );
+    }
+
+    const accountId = input.accountId ?? existing.accountId;
+    const account = await db.account.findFirst({
+      where: { id: accountId, userId: ownerUserId, archivedAt: null },
+    });
+    if (!account) {
+      throw new ServiceError("not_found", "Account not found");
+    }
+    if (account.currency !== owner.currency) {
+      throw new ServiceError("validation_error", "Account currency mismatch");
+    }
+
+    const categoryId = input.categoryId ?? existing.categoryId;
+    const category = await db.category.findFirst({
+      where: { id: categoryId, userId: ownerUserId, archivedAt: null },
+    });
+    if (!category) {
+      throw new ServiceError("not_found", "Category not found");
+    }
+    if (category.kind !== existing.kind) {
+      throw new ServiceError("validation_error", "Category kind must match recurring kind");
+    }
+
+    if (householdId) {
+      const household = await db.household.findUnique({
+        where: { id: householdId },
+      });
+      if (!household) {
+        throw new ServiceError("not_found", "Household not found");
+      }
+      if (household.currency !== owner.currency) {
+        throw new ServiceError(
+          "validation_error",
+          "Household currency must match designated owner currency",
+        );
+      }
+    }
+
+    if (ownerUserId !== existing.userId) {
+      data.userId = ownerUserId;
+    }
+    if (input.accountId !== undefined || ownerUserId !== existing.userId) {
+      data.accountId = account.id;
+    }
+    if (input.categoryId !== undefined || ownerUserId !== existing.userId) {
+      data.categoryId = category.id;
+    }
+    if (input.householdId !== undefined) {
+      data.householdId = householdId;
+      if (householdId === null && input.splitOverride === undefined) {
+        data.splitOverride = null;
+      }
+    }
+    if (input.splitOverride !== undefined) {
+      if (input.splitOverride !== null) {
+        if (!householdId) {
+          throw new ServiceError("validation_error", "splitOverride requires a household");
+        }
+        assertShareBpsTotal(input.splitOverride);
+        data.splitOverride = input.splitOverride;
+      } else {
+        data.splitOverride = Prisma.DbNull as unknown as null;
+      }
+    }
+
+    // Past occurrences / generated transactions are intentionally left unchanged (FR-007).
     return db.recurringDefinition.update({
       where: { id: definitionId },
-      data,
+      data: data as Prisma.RecurringDefinitionUncheckedUpdateInput,
     });
   });
 }
@@ -249,30 +386,13 @@ export async function deleteRecurringDefinition(userId: string, definitionId: st
   await getRecurringForAuthz(userId, definitionId);
   await prisma.recurringDefinition.update({
     where: { id: definitionId },
-    data: { deletedAt: new Date(), active: false },
+    data: { deletedAt: new Date(), active: false, updatedByUserId: userId },
   });
 }
 
-export function serializeRecurringDefinition(definition: RecurringDefinition) {
-  return {
-    id: definition.id,
-    kind: definition.kind,
-    title: definition.title,
-    description: definition.description,
-    amountMinor: moneyToString(definition.amountMinor),
-    currency: definition.currency,
-    accountId: definition.accountId,
-    categoryId: definition.categoryId,
-    householdId: definition.householdId,
-    dayOfMonth: definition.dayOfMonth,
-    active: definition.active,
-  };
-}
+export const serializeRecurringDefinition = serializeRecurring;
 
-function wasActiveOnOccurrence(
-  definition: RecurringDefinition,
-  occurrence: Date,
-): boolean {
+function wasActiveOnOccurrence(definition: RecurringDefinition, occurrence: Date): boolean {
   if (definition.createdAt > occurrence) {
     return false;
   }
@@ -342,9 +462,13 @@ export async function runDueRecurring(
         });
         if (dup) return null;
 
+        const createdByUserId = definition.createdByUserId;
         const tx = await db.transaction.create({
           data: {
             userId: definition.userId,
+            createdByUserId,
+            updatedByUserId: createdByUserId,
+            createdViaProxy: createdByUserId !== definition.userId,
             accountId: definition.accountId,
             categoryId: definition.categoryId,
             type: definition.kind,
@@ -367,11 +491,7 @@ export async function runDueRecurring(
         });
 
         if (definition.householdId) {
-          await markSettlementsStaleForHouseholdMonth(
-            db,
-            definition.householdId,
-            occurrence,
-          );
+          await markSettlementsStaleForHouseholdMonth(db, definition.householdId, occurrence);
         }
 
         return tx;
