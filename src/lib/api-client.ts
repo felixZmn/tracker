@@ -15,6 +15,10 @@ export type ApiCategory = {
 
 export type ApiTransaction = {
   id: string;
+  userId?: string;
+  createdByUserId?: string;
+  updatedByUserId?: string;
+  createdViaProxy?: boolean;
   type: "income" | "expense" | "settlement" | "transfer";
   title: string;
   description: string | null;
@@ -26,6 +30,9 @@ export type ApiTransaction = {
   effectiveAt: string;
   householdId: string | null;
   voidedAt: string | null;
+  owner?: { id: string; name: string | null; email: string | null };
+  recordedBy?: { id: string; name: string | null; email: string | null };
+  lastUpdatedBy?: { id: string; name: string | null; email: string | null };
 };
 
 export type ApiUser = {
@@ -38,6 +45,9 @@ export type ApiUser = {
 
 export type ApiRecurringDefinition = {
   id: string;
+  userId?: string;
+  createdByUserId?: string;
+  updatedByUserId?: string;
   kind: "income" | "expense";
   title: string;
   description: string | null;
@@ -48,6 +58,9 @@ export type ApiRecurringDefinition = {
   householdId: string | null;
   dayOfMonth: number;
   active: boolean;
+  owner?: { id: string; name: string | null; email: string | null };
+  recordedBy?: { id: string; name: string | null; email: string | null };
+  lastUpdatedBy?: { id: string; name: string | null; email: string | null };
 };
 
 export type ApiCashflow = {

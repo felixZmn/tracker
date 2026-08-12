@@ -40,10 +40,7 @@ export async function createTransfer(
   input: CreateTransferInput,
 ): Promise<Transaction> {
   if (input.fromAccountId === input.toAccountId) {
-    throw new ServiceError(
-      "validation_error",
-      "fromAccountId and toAccountId must differ",
-    );
+    throw new ServiceError("validation_error", "fromAccountId and toAccountId must differ");
   }
 
   const title = sanitizeText(input.title, { maxLength: 200 });
@@ -56,10 +53,7 @@ export async function createTransfer(
   return prisma.$transaction(async (db) => {
     const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
     if (!user.currency) {
-      throw new ServiceError(
-        "validation_error",
-        "Set your currency before creating a transfer",
-      );
+      throw new ServiceError("validation_error", "Set your currency before creating a transfer");
     }
 
     const fromAccount = await db.account.findFirst({
@@ -86,6 +80,9 @@ export async function createTransfer(
     return db.transaction.create({
       data: {
         userId,
+        createdByUserId: userId,
+        updatedByUserId: userId,
+        createdViaProxy: false,
         accountId: fromAccount.id,
         transferToAccountId: toAccount.id,
         categoryId: null,
@@ -101,10 +98,7 @@ export async function createTransfer(
   });
 }
 
-export async function voidTransfer(
-  userId: string,
-  transactionId: string,
-): Promise<Transaction> {
+export async function voidTransfer(userId: string, transactionId: string): Promise<Transaction> {
   const existing = await prisma.transaction.findFirst({
     where: { id: transactionId, userId },
   });
@@ -120,6 +114,6 @@ export async function voidTransfer(
 
   return prisma.transaction.update({
     where: { id: transactionId },
-    data: { voidedAt: new Date() },
+    data: { voidedAt: new Date(), updatedByUserId: userId },
   });
 }

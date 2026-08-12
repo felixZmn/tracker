@@ -59,7 +59,7 @@ export default async function DashboardPage({
           Transactions
         </h2>
         <div className="rounded-soft border border-line bg-surface/80 px-4 shadow-soft sm:px-5">
-          <TransactionList items={transactions.map(serializeTransaction)} />
+          <TransactionList items={transactions.map((tx) => serializeTransaction(tx))} />
         </div>
       </section>
     </div>

@@ -66,15 +66,26 @@ export async function removeHouseholdMember(
     where: { householdId, status: "active" },
   });
   if (activeCount <= 1) {
-    throw new ServiceError(
-      "conflict",
-      "Cannot remove the last active household member",
-    );
+    throw new ServiceError("conflict", "Cannot remove the last active household member");
   }
 
-  return prisma.householdMembership.update({
-    where: { id: membership.id },
-    data: { status: "left", leftAt: new Date() },
+  return prisma.$transaction(async (db) => {
+    const updated = await db.householdMembership.update({
+      where: { id: membership.id },
+      data: { status: "left", leftAt: new Date() },
+    });
+
+    await db.recurringDefinition.updateMany({
+      where: {
+        householdId,
+        userId: targetUserId,
+        deletedAt: null,
+        active: true,
+      },
+      data: { active: false, updatedByUserId: actorUserId },
+    });
+
+    return updated;
   });
 }
 

@@ -35,6 +35,10 @@ export function EditTransactionDialog({
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [effectiveAt, setEffectiveAt] = useState("");
+  const [householdId, setHouseholdId] = useState<string | null>(null);
+  const [originalHouseholdId, setOriginalHouseholdId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!transaction) return;
@@ -43,6 +47,8 @@ export function EditTransactionDialog({
     setAccountId(transaction.accountId);
     setCategoryId(transaction.categoryId ?? "");
     setEffectiveAt(toDateTimeLocalValue(new Date(transaction.effectiveAt)));
+    setHouseholdId(transaction.householdId);
+    setOriginalHouseholdId(transaction.householdId);
     // Convert minor → major for editing (2-digit default display)
     try {
       const minor = BigInt(transaction.amountMinor);
@@ -57,6 +63,28 @@ export function EditTransactionDialog({
     setError(null);
 
     void (async () => {
+      const ownerId = transaction.userId;
+      const hh = transaction.householdId;
+      if (ownerId && hh) {
+        try {
+          const me = await apiFetch<{ id: string }>("/api/v1/me");
+          if (ownerId !== me.id) {
+            const [accRes, catRes] = await Promise.all([
+              apiFetch<{ items: ApiAccount[] }>(
+                `/api/v1/households/${hh}/members/${ownerId}/accounts`,
+              ),
+              apiFetch<{ items: ApiCategory[] }>(
+                `/api/v1/households/${hh}/members/${ownerId}/categories?kind=${transaction.type === "income" ? "income" : "expense"}`,
+              ),
+            ]);
+            setAccounts(accRes.items);
+            setCategories(catRes.items);
+            return;
+          }
+        } catch {
+          // fall through to own accounts
+        }
+      }
       const [accRes, catRes] = await Promise.all([
         apiFetch<{ items: ApiAccount[] }>("/api/v1/accounts"),
         apiFetch<{ items: ApiCategory[] }>("/api/v1/categories"),
@@ -87,6 +115,12 @@ export function EditTransactionDialog({
     setError(null);
     startTransition(async () => {
       try {
+        if (originalHouseholdId && householdId === null) {
+          const ok = confirm(
+            "Removing the household tag will leave household views. Continue?",
+          );
+          if (!ok) return;
+        }
         await apiFetch(`/api/v1/transactions/${transaction.id}`, {
           method: "PATCH",
           body: JSON.stringify({
@@ -96,6 +130,7 @@ export function EditTransactionDialog({
             accountId,
             categoryId,
             effectiveAt: dateTimeLocalToIso(effectiveAt),
+            householdId,
           }),
         });
         onClose();
@@ -124,7 +159,7 @@ export function EditTransactionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/30 p-4 sm:items-center"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -134,11 +169,20 @@ export function EditTransactionDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-soft border border-line bg-surface p-5 shadow-soft sm:p-6"
+        className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-soft border border-line bg-surface shadow-soft"
       >
+        <div className="min-h-0 overflow-y-auto p-5 sm:p-6">
         <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
           Edit transaction
         </h2>
+        {transaction.createdViaProxy ||
+        (transaction.createdByUserId &&
+          transaction.userId &&
+          transaction.createdByUserId !== transaction.userId) ? (
+          <p className="mt-2 text-xs text-muted">
+            On behalf of owner · recorded by another household member
+          </p>
+        ) : null}
         <form className="mt-5 space-y-4" onSubmit={onSubmit}>
           <label className="block">
             <span className="text-xs font-medium text-muted">Title</span>
@@ -208,6 +252,22 @@ export function EditTransactionDialog({
               className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
             />
           </label>
+          {originalHouseholdId || householdId ? (
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input
+                type="checkbox"
+                checked={householdId != null}
+                onChange={(e) => {
+                  if (!e.target.checked) {
+                    setHouseholdId(null);
+                  } else {
+                    setHouseholdId(originalHouseholdId ?? householdId);
+                  }
+                }}
+              />
+              Tagged to household
+            </label>
+          ) : null}
           {error ? (
             <p className="text-sm text-danger" role="alert">
               {error}
@@ -240,6 +300,7 @@ export function EditTransactionDialog({
             </div>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );
@@ -293,10 +354,31 @@ export function TransactionList({ items }: TransactionListProps) {
                     Transfer
                   </span>
                 ) : null}
+                {tx.createdViaProxy ? (
+                  <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+                    Recorded for you
+                  </span>
+                ) : null}
               </div>
               <p className="text-xs text-muted">
                 {tx.type === "transfer" ? "Transfer" : tx.type} ·{" "}
                 {new Date(tx.effectiveAt).toLocaleDateString()}
+                {tx.owner?.name || tx.owner?.email
+                  ? ` · ${tx.owner.name || tx.owner.email}`
+                  : ""}
+                {tx.createdViaProxy &&
+                (tx.recordedBy?.name || tx.recordedBy?.email)
+                  ? ` · recorded by ${tx.recordedBy.name || tx.recordedBy.email}`
+                  : tx.createdViaProxy
+                    ? " · put on the list by a housemate"
+                    : ""}
+                {!tx.createdViaProxy &&
+                tx.lastUpdatedBy &&
+                tx.updatedByUserId &&
+                tx.updatedByUserId !== tx.userId &&
+                (tx.lastUpdatedBy.name || tx.lastUpdatedBy.email)
+                  ? ` · updated by ${tx.lastUpdatedBy.name || tx.lastUpdatedBy.email}`
+                  : ""}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-3">

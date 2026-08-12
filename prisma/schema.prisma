@@ -54,19 +54,23 @@ model User {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  accounts                Account[]
-  categories              Category[]
-  transactions            Transaction[]
-  memberships             HouseholdMembership[]
-  invitesSent             HouseholdInvite[]      @relation("InviteInviter")
-  invitesReceived         HouseholdInvite[]      @relation("InviteInvitee")
-  householdsCreated       Household[]            @relation("HouseholdCreator")
-  splitRatioVersions      SplitRatioVersion[]    @relation("SplitRatioCreator")
-  splitRatioShares        SplitRatioShare[]
-  settlementsCreated      Settlement[]           @relation("SettlementCreator")
-  settlementTransfersFrom SettlementTransfer[]   @relation("TransferFrom")
-  settlementTransfersTo   SettlementTransfer[]   @relation("TransferTo")
-  recurringDefinitions    RecurringDefinition[]
+  accounts                   Account[]
+  categories                 Category[]
+  transactions               Transaction[]           @relation("TxOwner")
+  transactionsCreated        Transaction[]           @relation("TxCreatedBy")
+  transactionsUpdated        Transaction[]           @relation("TxUpdatedBy")
+  memberships                HouseholdMembership[]
+  invitesSent                HouseholdInvite[]       @relation("InviteInviter")
+  invitesReceived            HouseholdInvite[]       @relation("InviteInvitee")
+  householdsCreated          Household[]             @relation("HouseholdCreator")
+  splitRatioVersions         SplitRatioVersion[]     @relation("SplitRatioCreator")
+  splitRatioShares           SplitRatioShare[]
+  settlementsCreated         Settlement[]            @relation("SettlementCreator")
+  settlementTransfersFrom    SettlementTransfer[]    @relation("TransferFrom")
+  settlementTransfersTo      SettlementTransfer[]    @relation("TransferTo")
+  recurringDefinitions       RecurringDefinition[]   @relation("RecurringOwner")
+  recurringDefinitionsCreated RecurringDefinition[]  @relation("RecurringCreatedBy")
+  recurringDefinitionsUpdated RecurringDefinition[]  @relation("RecurringUpdatedBy")
 
   @@index([email])
 }
@@ -110,6 +114,9 @@ model Category {
 model Transaction {
   id                    String          @id @default(cuid())
   userId                String
+  createdByUserId       String
+  updatedByUserId       String
+  createdViaProxy       Boolean         @default(false)
   accountId             String
   categoryId            String?
   type                  TransactionType
@@ -127,7 +134,9 @@ model Transaction {
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 
-  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                 User                 @relation("TxOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy            User                 @relation("TxCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy            User                 @relation("TxUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
   account              Account              @relation("TxAccount", fields: [accountId], references: [id], onDelete: Restrict)
   transferToAccount    Account?             @relation("TxTransferTo", fields: [transferToAccountId], references: [id], onDelete: Restrict)
   category             Category?            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -141,6 +150,8 @@ model Transaction {
   @@index([settlementId])
   @@index([settlementTransferId])
   @@index([transferToAccountId])
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
 }
 
 model Household {
@@ -262,24 +273,28 @@ model SettlementTransfer {
 }
 
 model RecurringDefinition {
-  id            String        @id @default(cuid())
-  userId        String
-  kind          CategoryKind
-  title         String
-  description   String?
-  amountMinor   BigInt
-  currency      String
-  accountId     String
-  categoryId    String
-  householdId   String?
-  splitOverride Json?
-  dayOfMonth    Int
-  active        Boolean       @default(true)
-  deletedAt     DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  userId          String
+  createdByUserId String
+  updatedByUserId String
+  kind            CategoryKind
+  title           String
+  description     String?
+  amountMinor     BigInt
+  currency        String
+  accountId       String
+  categoryId      String
+  householdId     String?
+  splitOverride   Json?
+  dayOfMonth      Int
+  active          Boolean       @default(true)
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User                  @relation("RecurringOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User                  @relation("RecurringCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedBy   User                  @relation("RecurringUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
   account     Account               @relation(fields: [accountId], references: [id], onDelete: Restrict)
   category    Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   household   Household?            @relation(fields: [householdId], references: [id], onDelete: SetNull)
@@ -287,6 +302,8 @@ model RecurringDefinition {
 
   @@index([userId, active])
   @@index([householdId])
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
 }
 
 model RecurringOccurrence {

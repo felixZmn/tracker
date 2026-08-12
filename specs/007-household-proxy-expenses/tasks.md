@@ -28,8 +28,8 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **Purpose**: Wire 007 contracts and Zod shapes into the existing app without schema changes yet
 
-- [ ] T001 [P] Reference 007 OpenAPI deltas from `specs/007-household-proxy-expenses/contracts/openapi.yaml` in the contract-test loading path used under `tests/contract/` (extend `tests/contract/openapi-smoke.test.ts` for new paths/schemas)
-- [ ] T002 [P] Extend Zod request/response helpers for `ownerUserId`, `createdViaProxy`, and attribution fields in `src/lib/schemas.ts` (or existing transaction/recurring schema module)
+- [x] T001 [P] Reference 007 OpenAPI deltas from `specs/007-household-proxy-expenses/contracts/openapi.yaml` in the contract-test loading path used under `tests/contract/` (extend `tests/contract/openapi-smoke.test.ts` for new paths/schemas)
+- [x] T002 [P] Extend Zod request/response helpers for `ownerUserId`, `createdViaProxy`, and attribution fields in `src/lib/schemas.ts` (or existing transaction/recurring schema module)
 
 ---
 
@@ -39,12 +39,12 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete
 
-- [ ] T003 Extend Prisma models in `prisma/schema.prisma`: on `Transaction` add `createdByUserId`, `updatedByUserId`, `createdViaProxy` (default false) with User relations; on `RecurringDefinition` add `createdByUserId`, `updatedByUserId` with User relations (align `onDelete` with existing Restrict pattern for creators)
-- [ ] T004 Create and apply Prisma migration under `prisma/migrations/` for T003: backfill `Transaction.createdByUserId`/`updatedByUserId` = `userId`, `createdViaProxy=false`; backfill `RecurringDefinition.createdByUserId`/`updatedByUserId` = `userId`
-- [ ] T005 Implement shared membership + shared-list predicates in `src/server/services/household-proxy-authz.ts` (`assertActiveCoMembers`, `canSharedListMutateTransaction` per research.md §2)
-- [ ] T006 [P] Add unit tests for shared-list predicates (household-tagged allow, proxy-created allow after untag, self-entered personal deny, non-co-member deny) in `tests/unit/household-proxy-authz.test.ts`
-- [ ] T007 Make T006 pass against `src/server/services/household-proxy-authz.ts`
-- [ ] T008 Extend transaction/recurring serializers to emit `userId`, `createdByUserId`, `updatedByUserId`, `createdViaProxy`, and optional `owner`/`recordedBy`/`lastUpdatedBy` attribution objects in `src/server/api/serialize.ts`
+- [x] T003 Extend Prisma models in `prisma/schema.prisma`: on `Transaction` add `createdByUserId`, `updatedByUserId`, `createdViaProxy` (default false) with User relations; on `RecurringDefinition` add `createdByUserId`, `updatedByUserId` with User relations (align `onDelete` with existing Restrict pattern for creators)
+- [x] T004 Create and apply Prisma migration under `prisma/migrations/` for T003: backfill `Transaction.createdByUserId`/`updatedByUserId` = `userId`, `createdViaProxy=false`; backfill `RecurringDefinition.createdByUserId`/`updatedByUserId` = `userId`
+- [x] T005 Implement shared membership + shared-list predicates in `src/server/services/household-proxy-authz.ts` (`assertActiveCoMembers`, `canSharedListMutateTransaction` per research.md §2)
+- [x] T006 [P] Add unit tests for shared-list predicates (household-tagged allow, proxy-created allow after untag, self-entered personal deny, non-co-member deny) in `tests/unit/household-proxy-authz.test.ts`
+- [x] T007 Make T006 pass against `src/server/services/household-proxy-authz.ts`
+- [x] T008 Extend transaction/recurring serializers to emit `userId`, `createdByUserId`, `updatedByUserId`, `createdViaProxy`, and optional `owner`/`recordedBy`/`lastUpdatedBy` attribution objects in `src/server/api/serialize.ts`
 
 **Checkpoint**: Schema migrated; authz helper tested; serializers ready; user stories can proceed
 
@@ -61,17 +61,17 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation.**
 > Money assertions MUST be exact. Authz tests MUST prove denied cross-user access.
 
-- [ ] T009 [P] [US1] Integration tests for proxy create happy path + denials (no householdId, income for other, wrong account owner, non-member) with exact balance delta in `tests/integration/household-proxy-expenses.test.ts`
-- [ ] T010 [P] [US1] Integration assertion that who-owes-whom / settlement treats designated owner B as payer of proxy household expense (not recorder A) in `tests/integration/household-proxy-expenses.test.ts` or extend settlement fixtures
-- [ ] T011 [P] [US1] Contract/Zod smoke that `TransactionCreate` accepts `ownerUserId` and response includes attribution fields per `specs/007-household-proxy-expenses/contracts/openapi.yaml` in `tests/contract/`
+- [x] T009 [P] [US1] Integration tests for proxy create happy path + denials (no householdId, income for other, wrong account owner, non-member) with exact balance delta in `tests/integration/household-proxy-expenses.test.ts`
+- [x] T010 [P] [US1] Integration assertion that who-owes-whom / settlement treats designated owner B as payer of proxy household expense (not recorder A) in `tests/integration/household-proxy-expenses.test.ts` or extend settlement fixtures
+- [x] T011 [P] [US1] Contract/Zod smoke that `TransactionCreate` accepts `ownerUserId` and response includes attribution fields per `specs/007-household-proxy-expenses/contracts/openapi.yaml` in `tests/contract/`
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Extend `createTransaction` in `src/server/services/transaction-service.ts` to accept `ownerUserId`, enforce proxy rules (expense + householdId + active co-members + owner’s account/category), set `userId`/`createdByUserId`/`updatedByUserId`/`createdViaProxy`
-- [ ] T013 [US1] Wire `ownerUserId` through `POST` handler validation in `app/api/v1/transactions/route.ts`
-- [ ] T014 [US1] Implement co-member account/category list endpoints in `app/api/v1/households/[householdId]/members/[userId]/accounts/route.ts` and `.../categories/route.ts` (service helpers under `src/server/services/`) gated by active co-membership
-- [ ] T015 [US1] Update `src/components/AddTransactionDialog.tsx` to show “Expense for” member picker when household selected, load co-member accounts/categories, and submit `ownerUserId`
-- [ ] T016 [US1] Make T009–T011 pass against transaction-service and API routes
+- [x] T012 [US1] Extend `createTransaction` in `src/server/services/transaction-service.ts` to accept `ownerUserId`, enforce proxy rules (expense + householdId + active co-members + owner’s account/category), set `userId`/`createdByUserId`/`updatedByUserId`/`createdViaProxy`
+- [x] T013 [US1] Wire `ownerUserId` through `POST` handler validation in `app/api/v1/transactions/route.ts`
+- [x] T014 [US1] Implement co-member account/category list endpoints in `app/api/v1/households/[householdId]/members/[userId]/accounts/route.ts` and `.../categories/route.ts` (service helpers under `src/server/services/`) gated by active co-membership
+- [x] T015 [US1] Update `src/components/AddTransactionDialog.tsx` to show “Expense for” member picker when household selected, load co-member accounts/categories, and submit `ownerUserId`
+- [x] T016 [US1] Make T009–T011 pass against transaction-service and API routes
 
 **Checkpoint**: US1 demoable — proxy create works end-to-end
 
@@ -85,17 +85,17 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 2 (MANDATORY — authz + money) ⚠️
 
-- [ ] T017 [P] [US2] Integration tests for shared-list PATCH/void allow (household-tagged, proxy-created including after untag) and deny (self-entered personal, non-co-member) with exact balance updates in `tests/integration/household-proxy-expenses.test.ts`
-- [ ] T018 [P] [US2] Assert settled-month stale rules still apply when co-member mutates household expense in `tests/integration/household-proxy-expenses.test.ts` or existing settlement tests
+- [x] T017 [P] [US2] Integration tests for shared-list PATCH/void allow (household-tagged, proxy-created including after untag) and deny (self-entered personal, non-co-member) with exact balance updates in `tests/integration/household-proxy-expenses.test.ts`
+- [x] T018 [P] [US2] Assert settled-month stale rules still apply when co-member mutates household expense in `tests/integration/household-proxy-expenses.test.ts` or existing settlement tests
 
 ### Implementation for User Story 2
 
-- [ ] T019 [US2] Replace owner-only filter on update/void in `src/server/services/transaction-service.ts` with `canSharedListMutateTransaction` (or owner); always set `updatedByUserId`; keep account/category ownership checks against designated owner when those fields change
-- [ ] T020 [US2] Ensure `PATCH`/`DELETE` in `app/api/v1/transactions/[transactionId]/route.ts` surface 403 for shared-list denials
-- [ ] T021 [US2] Allow GET-by-id for session user who is owner **or** who passes shared-list mutate rules (same gate as PATCH/DELETE—no broader list) in `src/server/services/transaction-service.ts` and `app/api/v1/transactions/[transactionId]/route.ts`
-- [ ] T022 [US2] Enable edit/void actions in `src/components/TransactionList.tsx` (and household transaction views that reuse it) for rows the session user may shared-list-mutate, loading detail via GET-by-id and saving via PATCH/DELETE
-- [ ] T023 [US2] When the edit UI removes `householdId`, show a confirmation warning that the expense will leave household views (FR-016) before save—in the transaction edit dialog used by `src/components/AddTransactionDialog.tsx` or dedicated edit component
-- [ ] T024 [US2] Make T017–T018 pass; manually confirm T022–T023 against US2 acceptance scenarios
+- [x] T019 [US2] Replace owner-only filter on update/void in `src/server/services/transaction-service.ts` with `canSharedListMutateTransaction` (or owner); always set `updatedByUserId`; keep account/category ownership checks against designated owner when those fields change
+- [x] T020 [US2] Ensure `PATCH`/`DELETE` in `app/api/v1/transactions/[transactionId]/route.ts` surface 403 for shared-list denials
+- [x] T021 [US2] Allow GET-by-id for session user who is owner **or** who passes shared-list mutate rules (same gate as PATCH/DELETE—no broader list) in `src/server/services/transaction-service.ts` and `app/api/v1/transactions/[transactionId]/route.ts`
+- [x] T022 [US2] Enable edit/void actions in `src/components/TransactionList.tsx` (and household transaction views that reuse it) for rows the session user may shared-list-mutate, loading detail via GET-by-id and saving via PATCH/DELETE
+- [x] T023 [US2] When the edit UI removes `householdId`, show a confirmation warning that the expense will leave household views (FR-016) before save—in the transaction edit dialog used by `src/components/AddTransactionDialog.tsx` or dedicated edit component
+- [x] T024 [US2] Make T017–T018 pass; manually confirm T022–T023 against US2 acceptance scenarios
 
 **Checkpoint**: US2 demoable — shared-list corrections work in UI; private personal protected; untag warned
 
@@ -109,17 +109,17 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 3 (MANDATORY — authz + money) ⚠️
 
-- [ ] T025 [P] [US3] Integration tests: create/patch household recurring with `ownerUserId=B`, idempotent generation onto B’s account, non-member denied; after an occurrence exists, patch designated owner and/or amount and assert prior generated transaction rows are unchanged (FR-007) in `tests/integration/household-proxy-recurring.test.ts`
-- [ ] T026 [P] [US3] Integration test: leave/remove membership auto-disables recurring defs where `userId` is leaving member and `householdId` matches in `tests/integration/household-proxy-recurring.test.ts` (extend leave path coverage)
+- [x] T025 [P] [US3] Integration tests: create/patch household recurring with `ownerUserId=B`, idempotent generation onto B’s account, non-member denied; after an occurrence exists, patch designated owner and/or amount and assert prior generated transaction rows are unchanged (FR-007) in `tests/integration/household-proxy-recurring.test.ts`
+- [x] T026 [P] [US3] Integration test: leave/remove membership auto-disables recurring defs where `userId` is leaving member and `householdId` matches in `tests/integration/household-proxy-recurring.test.ts` (extend leave path coverage)
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Extend create/patch in `src/server/services/recurring-service.ts` to accept `ownerUserId` for household-scoped `kind=expense`, validate account/category against designated owner, set attribution fields; keep personal defs owner-only; ensure patch does not rewrite past `RecurringOccurrence` / transaction rows
-- [ ] T028 [US3] On generation in `src/server/services/recurring-service.ts`, create transactions with `userId=definition.userId`, attribution/`createdViaProxy` per data-model.md
-- [ ] T029 [US3] In `src/server/services/membership-service.ts` leave/remove path, within same DB transaction set `active=false` on matching household recurring definitions (FR-014)
-- [ ] T030 [US3] Wire `ownerUserId` through `app/api/v1/recurring/route.ts` and `app/api/v1/recurring/[definitionId]/route.ts`
-- [ ] T031 [US3] Update `src/components/RecurringSettings.tsx` (and/or household recurring UI) to support household scope + designated owner picker for expenses using co-member account/category endpoints
-- [ ] T032 [US3] Make T025–T026 pass
+- [x] T027 [US3] Extend create/patch in `src/server/services/recurring-service.ts` to accept `ownerUserId` for household-scoped `kind=expense`, validate account/category against designated owner, set attribution fields; keep personal defs owner-only; ensure patch does not rewrite past `RecurringOccurrence` / transaction rows
+- [x] T028 [US3] On generation in `src/server/services/recurring-service.ts`, create transactions with `userId=definition.userId`, attribution/`createdViaProxy` per data-model.md
+- [x] T029 [US3] In `src/server/services/membership-service.ts` leave/remove path, within same DB transaction set `active=false` on matching household recurring definitions (FR-014)
+- [x] T030 [US3] Wire `ownerUserId` through `app/api/v1/recurring/route.ts` and `app/api/v1/recurring/[definitionId]/route.ts`
+- [x] T031 [US3] Update `src/components/RecurringSettings.tsx` (and/or household recurring UI) to support household scope + designated owner picker for expenses using co-member account/category endpoints
+- [x] T032 [US3] Make T025–T026 pass
 
 **Checkpoint**: US3 demoable — recurring for others + leave auto-disable + FR-007
 
@@ -133,13 +133,13 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 4
 
-- [ ] T033 [P] [US4] Serializer/unit or component test that attribution objects map correctly when `createdViaProxy` true vs false in `tests/unit/serialize-attribution.test.ts` or extend serialize coverage
+- [x] T033 [P] [US4] Serializer/unit or component test that attribution objects map correctly when `createdViaProxy` true vs false in `tests/unit/serialize-attribution.test.ts` or extend serialize coverage
 
 ### Implementation for User Story 4
 
-- [ ] T034 [US4] Surface designated owner vs recorded-by (and last updated-by when different) in `src/components/TransactionList.tsx` and any transaction detail/edit UI used from household or personal views
-- [ ] T035 [US4] Show designated owner vs creator on household recurring rows in `src/components/RecurringSettings.tsx` (or household recurring list)
-- [ ] T036 [US4] Make T033 pass; spot-check quickstart scenario 7
+- [x] T034 [US4] Surface designated owner vs recorded-by (and last updated-by when different) in `src/components/TransactionList.tsx` and any transaction detail/edit UI used from household or personal views
+- [x] T035 [US4] Show designated owner vs creator on household recurring rows in `src/components/RecurringSettings.tsx` (or household recurring list)
+- [x] T036 [US4] Make T033 pass; spot-check quickstart scenario 7
 
 **Checkpoint**: US4 demoable — attribution visible without changing ownership
 
@@ -149,11 +149,11 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **Purpose**: Contract alignment, regression safety, quickstart validation
 
-- [ ] T037 [P] Extend `tests/contract/openapi-smoke.test.ts` (and Zod mirrors if present) for co-member accounts/categories paths, GET-by-id shared-list gate wording, and attribution required fields (completes T001 coverage for remaining 007 paths)
-- [ ] T038 [P] Confirm former-member cannot proxy after leave (extend `tests/integration/household-former-member.test.ts` or proxy suite)
-- [ ] T039 [P] Add Playwright smoke: as member A, create household expense for B via Add Transaction “for member” picker in `tests/e2e/` (or existing Playwright suite path)
-- [ ] T040 Run through `specs/007-household-proxy-expenses/quickstart.md` scenarios (including untag warning) and fix any gaps
-- [ ] T041 Security pass: grep/review that list endpoints still do not return another user’s full personal (untagged) ledger; only co-member account/category summaries and shared-list GET/mutate-by-id. Do **not** add a notification subsystem (FR-015).
+- [x] T037 [P] Extend `tests/contract/openapi-smoke.test.ts` (and Zod mirrors if present) for co-member accounts/categories paths, GET-by-id shared-list gate wording, and attribution required fields (completes T001 coverage for remaining 007 paths)
+- [x] T038 [P] Confirm former-member cannot proxy after leave (extend `tests/integration/household-former-member.test.ts` or proxy suite)
+- [x] T039 [P] Add Playwright smoke: as member A, create household expense for B via Add Transaction “for member” picker in `tests/e2e/` (or existing Playwright suite path)
+- [x] T040 Run through `specs/007-household-proxy-expenses/quickstart.md` scenarios (including untag warning) and fix any gaps
+- [x] T041 Security pass: grep/review that list endpoints still do not return another user’s full personal (untagged) ledger; only co-member account/category summaries and shared-list GET/mutate-by-id. Do **not** add a notification subsystem (FR-015).
 
 ---
 

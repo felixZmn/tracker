@@ -8,6 +8,10 @@ import { MoneyMinorSchema, YearMonthSchema } from "@/src/lib/schemas";
 import { utcMonthRange } from "@/src/server/api/serialize";
 import { voidTransfer } from "@/src/server/services/transfer-service";
 import { getEffectiveShares } from "@/src/server/services/household-service";
+import {
+  assertActiveCoMembers,
+  assertCanSharedListMutate,
+} from "@/src/server/services/household-proxy-authz";
 
 export type SplitShareInput = { userId: string; shareBps: number };
 
@@ -20,6 +24,7 @@ export type CreateTransactionInput = {
   categoryId: string;
   effectiveAt: string | Date;
   householdId?: string | null;
+  ownerUserId?: string | null;
   splitOverride?: SplitShareInput[] | null;
 };
 
@@ -28,7 +33,7 @@ export type UpdateTransactionInput = {
   description?: string | null;
   amountMinor?: string | number | bigint;
   accountId?: string;
-  categoryId?: string;
+  categoryId?: string | null;
   effectiveAt?: string | Date;
   householdId?: string | null;
   splitOverride?: SplitShareInput[] | null;
@@ -55,10 +60,21 @@ function parseEffectiveAt(raw: string | Date): Date {
   return date;
 }
 
-export async function listTransactions(
-  userId: string,
-  yearMonth?: string,
-): Promise<Transaction[]> {
+async function markSettlementsStale(
+  db: Prisma.TransactionClient,
+  householdId: string,
+  effectiveAt: Date,
+) {
+  const year = effectiveAt.getUTCFullYear();
+  const month = String(effectiveAt.getUTCMonth() + 1).padStart(2, "0");
+  const yearMonth = `${year}-${month}`;
+  await db.settlement.updateMany({
+    where: { householdId, yearMonth, status: "active" },
+    data: { status: "stale" },
+  });
+}
+
+export async function listTransactions(userId: string, yearMonth?: string) {
   let effectiveAtFilter: { gte: Date; lt: Date } | undefined;
   if (yearMonth) {
     const ym = YearMonthSchema.safeParse(yearMonth);
@@ -75,29 +91,62 @@ export async function listTransactions(
       voidedAt: null,
       ...(effectiveAtFilter ? { effectiveAt: effectiveAtFilter } : {}),
     },
+    include: {
+      user: { select: { id: true, displayName: true, email: true } },
+      createdBy: { select: { id: true, displayName: true, email: true } },
+      updatedBy: { select: { id: true, displayName: true, email: true } },
+    },
     orderBy: [{ effectiveAt: "desc" }, { createdAt: "desc" }],
   });
 }
 
-export async function getTransactionForUser(
-  userId: string,
+/** GET by id: owner or shared-list mutate gate (same as PATCH/DELETE). */
+export async function getTransactionForActor(
+  actorUserId: string,
   transactionId: string,
-): Promise<Transaction> {
+) {
   const tx = await prisma.transaction.findFirst({
-    where: { id: transactionId, userId },
+    where: { id: transactionId },
+    include: {
+      user: { select: { id: true, displayName: true, email: true } },
+      createdBy: { select: { id: true, displayName: true, email: true } },
+      updatedBy: { select: { id: true, displayName: true, email: true } },
+    },
   });
   if (!tx) {
     throw new ServiceError("not_found", "Transaction not found");
   }
+  await assertCanSharedListMutate(actorUserId, tx);
   return tx;
 }
 
+/** Backward-compatible name for existing callers. */
+export const getTransactionForUser = getTransactionForActor;
+
 export async function createTransaction(
-  userId: string,
+  actorUserId: string,
   input: CreateTransactionInput,
 ): Promise<Transaction> {
   if (input.type !== "income" && input.type !== "expense") {
     throw new ServiceError("validation_error", "type must be income or expense");
+  }
+
+  const ownerUserId = input.ownerUserId?.trim() || actorUserId;
+  const isProxy = ownerUserId !== actorUserId;
+
+  if (isProxy) {
+    if (input.type !== "expense") {
+      throw new ServiceError(
+        "validation_error",
+        "Only expenses can be created for another household member",
+      );
+    }
+    if (!input.householdId) {
+      throw new ServiceError(
+        "validation_error",
+        "householdId is required when creating an expense for another member",
+      );
+    }
   }
 
   const title = sanitizeText(input.title, { maxLength: 200 });
@@ -108,35 +157,38 @@ export async function createTransaction(
   const effectiveAt = parseEffectiveAt(input.effectiveAt);
 
   return prisma.$transaction(async (db) => {
-    const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
-    if (!user.currency) {
+    if (isProxy && input.householdId) {
+      await assertActiveCoMembers(actorUserId, ownerUserId, input.householdId);
+    }
+
+    const owner = await db.user.findUniqueOrThrow({ where: { id: ownerUserId } });
+    if (!owner.currency) {
       throw new ServiceError(
         "validation_error",
-        "Set your currency before creating a transaction",
+        isProxy
+          ? "Designated owner must have a currency set"
+          : "Set your currency before creating a transaction",
       );
     }
 
     const account = await db.account.findFirst({
-      where: { id: input.accountId, userId, archivedAt: null },
+      where: { id: input.accountId, userId: ownerUserId, archivedAt: null },
     });
     if (!account) {
       throw new ServiceError("not_found", "Account not found");
     }
-    if (account.currency !== user.currency) {
+    if (account.currency !== owner.currency) {
       throw new ServiceError("validation_error", "Account currency mismatch");
     }
 
     const category = await db.category.findFirst({
-      where: { id: input.categoryId, userId, archivedAt: null },
+      where: { id: input.categoryId, userId: ownerUserId, archivedAt: null },
     });
     if (!category) {
       throw new ServiceError("not_found", "Category not found");
     }
     if (category.kind !== input.type) {
-      throw new ServiceError(
-        "validation_error",
-        "Category kind must match transaction type",
-      );
+      throw new ServiceError("validation_error", "Category kind must match transaction type");
     }
 
     let householdId: string | null = null;
@@ -145,7 +197,7 @@ export async function createTransaction(
       const membership = await db.householdMembership.findFirst({
         where: {
           householdId: input.householdId,
-          userId,
+          userId: ownerUserId,
           status: "active",
         },
         include: { household: true },
@@ -153,11 +205,21 @@ export async function createTransaction(
       if (!membership) {
         throw new ServiceError("forbidden", "Not a household member");
       }
-      if (membership.household.currency !== user.currency) {
-        throw new ServiceError(
-          "validation_error",
-          "Household currency must match your currency",
-        );
+      // Actor must also be active member when tagging (self or proxy).
+      if (!isProxy) {
+        const actorMembership = await db.householdMembership.findFirst({
+          where: {
+            householdId: input.householdId,
+            userId: actorUserId,
+            status: "active",
+          },
+        });
+        if (!actorMembership) {
+          throw new ServiceError("forbidden", "Not a household member");
+        }
+      }
+      if (membership.household.currency !== owner.currency) {
+        throw new ServiceError("validation_error", "Household currency must match your currency");
       }
       if (account.currency !== membership.household.currency) {
         throw new ServiceError(
@@ -177,31 +239,32 @@ export async function createTransaction(
         }
         splitOverride = input.splitOverride;
       } else {
-        // Fail fast if no default split covers this transaction date.
         await getEffectiveShares(householdId, effectiveAt, db);
       }
     }
 
     const created = await db.transaction.create({
       data: {
-        userId,
+        userId: ownerUserId,
+        createdByUserId: actorUserId,
+        updatedByUserId: actorUserId,
+        createdViaProxy: isProxy,
         accountId: account.id,
         categoryId: category.id,
         type: input.type as TransactionType,
         title,
         description: description ?? null,
         amountMinor,
-        currency: user.currency,
+        currency: owner.currency,
         effectiveAt,
         householdId,
         splitOverride: splitOverride ?? undefined,
       },
     });
 
-    // Lock currency on first personal (non-settlement) transaction.
-    if (!user.currencyLocked) {
+    if (!owner.currencyLocked) {
       await db.user.update({
-        where: { id: userId },
+        where: { id: ownerUserId },
         data: { currencyLocked: true },
       });
     }
@@ -211,17 +274,19 @@ export async function createTransaction(
 }
 
 export async function updateTransaction(
-  userId: string,
+  actorUserId: string,
   transactionId: string,
   input: UpdateTransactionInput,
 ): Promise<Transaction> {
   return prisma.$transaction(async (db) => {
     const existing = await db.transaction.findFirst({
-      where: { id: transactionId, userId, voidedAt: null },
+      where: { id: transactionId, voidedAt: null },
     });
     if (!existing) {
       throw new ServiceError("not_found", "Transaction not found");
     }
+    await assertCanSharedListMutate(actorUserId, existing);
+
     if (existing.type === "settlement") {
       throw new ServiceError("conflict", "Settlement transactions cannot be edited");
     }
@@ -229,16 +294,19 @@ export async function updateTransaction(
       throw new ServiceError("conflict", "Transfer transactions cannot be edited");
     }
 
+    const ownerUserId = existing.userId;
+
     const data: {
       title?: string;
       description?: string | null;
       amountMinor?: bigint;
       accountId?: string;
-      categoryId?: string;
+      categoryId?: string | null;
       effectiveAt?: Date;
       householdId?: string | null;
       splitOverride?: SplitShareInput[] | null;
-    } = {};
+      updatedByUserId: string;
+    } = { updatedByUserId: actorUserId };
 
     if (input.title !== undefined) {
       data.title = sanitizeText(input.title, { maxLength: 200 });
@@ -247,8 +315,7 @@ export async function updateTransaction(
       if (input.description === null) {
         data.description = null;
       } else {
-        data.description =
-          sanitizeOptionalText(input.description, { maxLength: 2000 }) ?? null;
+        data.description = sanitizeOptionalText(input.description, { maxLength: 2000 }) ?? null;
       }
     }
     if (input.amountMinor !== undefined) {
@@ -259,27 +326,31 @@ export async function updateTransaction(
     }
     if (input.accountId !== undefined) {
       const account = await db.account.findFirst({
-        where: { id: input.accountId, userId, archivedAt: null },
+        where: { id: input.accountId, userId: ownerUserId, archivedAt: null },
       });
       if (!account) {
         throw new ServiceError("not_found", "Account not found");
       }
+      if (account.currency !== existing.currency) {
+        throw new ServiceError("validation_error", "Account currency mismatch");
+      }
       data.accountId = account.id;
     }
     if (input.categoryId !== undefined) {
-      const category = await db.category.findFirst({
-        where: { id: input.categoryId, userId, archivedAt: null },
-      });
-      if (!category) {
-        throw new ServiceError("not_found", "Category not found");
+      if (input.categoryId === null) {
+        data.categoryId = null;
+      } else {
+        const category = await db.category.findFirst({
+          where: { id: input.categoryId, userId: ownerUserId, archivedAt: null },
+        });
+        if (!category) {
+          throw new ServiceError("not_found", "Category not found");
+        }
+        if (category.kind !== existing.type) {
+          throw new ServiceError("validation_error", "Category kind must match transaction type");
+        }
+        data.categoryId = category.id;
       }
-      if (category.kind !== existing.type) {
-        throw new ServiceError(
-          "validation_error",
-          "Category kind must match transaction type",
-        );
-      }
-      data.categoryId = category.id;
     }
     if (input.householdId !== undefined) {
       if (input.householdId === null) {
@@ -289,12 +360,32 @@ export async function updateTransaction(
         const membership = await db.householdMembership.findFirst({
           where: {
             householdId: input.householdId,
-            userId,
+            userId: actorUserId,
             status: "active",
           },
+          include: { household: true },
         });
         if (!membership) {
           throw new ServiceError("forbidden", "Not a household member");
+        }
+        const ownerMembership = await db.householdMembership.findFirst({
+          where: {
+            householdId: input.householdId,
+            userId: ownerUserId,
+            status: "active",
+          },
+        });
+        if (!ownerMembership) {
+          throw new ServiceError(
+            "forbidden",
+            "Designated owner is not an active member of this household",
+          );
+        }
+        if (membership.household.currency !== existing.currency) {
+          throw new ServiceError(
+            "validation_error",
+            "Household currency must match transaction currency",
+          );
         }
         data.householdId = input.householdId;
       }
@@ -315,31 +406,19 @@ export async function updateTransaction(
       }
     }
 
-    const householdIdForStale = data.householdId ?? existing.householdId;
+    const householdIdForStale =
+      data.householdId !== undefined ? data.householdId : existing.householdId;
     const effectiveForStale = data.effectiveAt ?? existing.effectiveAt;
+    if (existing.householdId) {
+      await markSettlementsStale(db, existing.householdId, existing.effectiveAt);
+    }
     if (householdIdForStale) {
-      const year = effectiveForStale.getUTCFullYear();
-      const month = String(effectiveForStale.getUTCMonth() + 1).padStart(2, "0");
-      const yearMonth = `${year}-${month}`;
-      await db.settlement.updateMany({
-        where: {
-          householdId: householdIdForStale,
-          yearMonth,
-          status: "active",
-        },
-        data: { status: "stale" },
-      });
-      if (existing.householdId && existing.householdId !== householdIdForStale) {
-        const y2 = existing.effectiveAt.getUTCFullYear();
-        const m2 = String(existing.effectiveAt.getUTCMonth() + 1).padStart(2, "0");
-        await db.settlement.updateMany({
-          where: {
-            householdId: existing.householdId,
-            yearMonth: `${y2}-${m2}`,
-            status: "active",
-          },
-          data: { status: "stale" },
-        });
+      const sameSettlementMonth =
+        householdIdForStale === existing.householdId &&
+        effectiveForStale.getUTCFullYear() === existing.effectiveAt.getUTCFullYear() &&
+        effectiveForStale.getUTCMonth() === existing.effectiveAt.getUTCMonth();
+      if (!sameSettlementMonth) {
+        await markSettlementsStale(db, householdIdForStale, effectiveForStale);
       }
     }
 
@@ -350,18 +429,20 @@ export async function updateTransaction(
   });
 }
 
-export async function deleteTransaction(
-  userId: string,
-  transactionId: string,
-): Promise<void> {
+export async function deleteTransaction(actorUserId: string, transactionId: string): Promise<void> {
   const existing = await prisma.transaction.findFirst({
-    where: { id: transactionId, userId, voidedAt: null },
+    where: { id: transactionId, voidedAt: null },
   });
   if (!existing) {
     throw new ServiceError("not_found", "Transaction not found");
   }
+  await assertCanSharedListMutate(actorUserId, existing);
+
   if (existing.type === "transfer") {
-    await voidTransfer(userId, transactionId);
+    if (existing.userId !== actorUserId) {
+      throw new ServiceError("forbidden", "Not allowed to void this transfer");
+    }
+    await voidTransfer(actorUserId, transactionId);
     return;
   }
 
@@ -371,19 +452,13 @@ export async function deleteTransaction(
     }
 
     if (existing.householdId) {
-      const year = existing.effectiveAt.getUTCFullYear();
-      const month = String(existing.effectiveAt.getUTCMonth() + 1).padStart(2, "0");
-      const yearMonth = `${year}-${month}`;
-      await db.settlement.updateMany({
-        where: {
-          householdId: existing.householdId,
-          yearMonth,
-          status: "active",
-        },
-        data: { status: "stale" },
-      });
+      await markSettlementsStale(db, existing.householdId, existing.effectiveAt);
     }
 
+    await db.transaction.update({
+      where: { id: transactionId },
+      data: { updatedByUserId: actorUserId },
+    });
     await db.transaction.delete({ where: { id: transactionId } });
   });
 }

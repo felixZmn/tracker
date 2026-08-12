@@ -10,10 +10,7 @@ import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import type { ShareInput } from "@/src/server/domain/split";
 
-async function resolveSettlementAccount(
-  tx: Prisma.TransactionClient,
-  userId: string,
-) {
+async function resolveSettlementAccount(tx: Prisma.TransactionClient, userId: string) {
   const preferred = await tx.account.findFirst({
     where: { userId, archivedAt: null, isDefault: true },
     orderBy: { createdAt: "asc" },
@@ -65,8 +62,7 @@ export async function settleHouseholdMonth(
   const settlementInputs: SettlementTxInput[] = [];
   for (const tx of householdTxs) {
     const override = parseOverride(tx.splitOverride);
-    const shares =
-      override ?? (await getEffectiveShares(householdId, tx.effectiveAt));
+    const shares = override ?? (await getEffectiveShares(householdId, tx.effectiveAt));
     settlementInputs.push({
       payerUserId: tx.userId,
       amountMinor: tx.amountMinor,
@@ -101,7 +97,7 @@ export async function settleHouseholdMonth(
     for (const prev of prior) {
       await txClient.transaction.updateMany({
         where: { settlementId: prev.id, voidedAt: null },
-        data: { voidedAt: new Date() },
+        data: { voidedAt: new Date(), updatedByUserId: actorUserId },
       });
       await txClient.settlement.update({
         where: { id: prev.id },
@@ -139,18 +135,16 @@ export async function settleHouseholdMonth(
       const toCat = await ensureSettlementCategory(txClient, o.toUserId, "income");
 
       const title = `Household settlement ${yearMonth}`;
-      const effectiveAt = new Date(Date.UTC(
-        Number(yearMonth.slice(0, 4)),
-        Number(yearMonth.slice(5, 7)) - 1,
-        28,
-        12,
-        0,
-        0,
-      ));
+      const effectiveAt = new Date(
+        Date.UTC(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 28, 12, 0, 0),
+      );
 
       await txClient.transaction.create({
         data: {
           userId: o.fromUserId,
+          createdByUserId: actorUserId,
+          updatedByUserId: actorUserId,
+          createdViaProxy: actorUserId !== o.fromUserId,
           accountId: fromAccount.id,
           categoryId: fromCat.id,
           type: "settlement",
@@ -168,6 +162,9 @@ export async function settleHouseholdMonth(
       await txClient.transaction.create({
         data: {
           userId: o.toUserId,
+          createdByUserId: actorUserId,
+          updatedByUserId: actorUserId,
+          createdViaProxy: actorUserId !== o.toUserId,
           accountId: toAccount.id,
           categoryId: toCat.id,
           type: "settlement",
@@ -221,11 +218,7 @@ async function ensureSettlementCategory(
   });
 }
 
-export async function getSettlement(
-  userId: string,
-  householdId: string,
-  yearMonthRaw: string,
-) {
+export async function getSettlement(userId: string, householdId: string, yearMonthRaw: string) {
   await getHouseholdForMember(userId, householdId);
   const yearMonth = YearMonthSchema.parse(yearMonthRaw);
   const settlement = await prisma.settlement.findFirst({

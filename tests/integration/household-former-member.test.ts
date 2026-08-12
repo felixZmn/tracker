@@ -38,5 +38,18 @@ describe("former household member", () => {
     });
     const txs = await listTransactions(b.user.id);
     expect(txs.some((t) => t.id === personal.id)).toBe(true);
+
+    await expect(
+      createTransaction(a.user.id, {
+        type: "expense",
+        title: "Proxy after leave",
+        amountMinor: "100",
+        accountId: b.account.id,
+        categoryId: b.expenseCat.id,
+        effectiveAt: new Date().toISOString(),
+        householdId: hh.id,
+        ownerUserId: b.user.id,
+      }),
+    ).rejects.toMatchObject({ code: "forbidden" });
   });
 });

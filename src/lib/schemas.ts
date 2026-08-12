@@ -32,7 +32,7 @@ export const TransferCreateSchema = z
     amountMinor: PositiveMoneyMinorSchema,
     title: z.string().min(1).max(200),
     description: z.string().max(2000).optional().nullable(),
-    effectiveAt: z.string().datetime(),
+    effectiveAt: z.string().min(1),
   })
   .refine((v) => v.fromAccountId !== v.toAccountId, {
     message: "fromAccountId and toAccountId must differ",
@@ -74,3 +74,69 @@ export type YearMonth = z.infer<typeof YearMonthSchema>;
 export type CurrencyCode = z.infer<typeof CurrencyCodeSchema>;
 export type TransferCreate = z.infer<typeof TransferCreateSchema>;
 export type CsvImportReportDto = z.infer<typeof CsvImportReportSchema>;
+
+/** Optional designated owner for proxy create (defaults to session user). */
+export const OwnerUserIdSchema = z.string().min(1);
+
+export const TransactionCreateBodySchema = z.object({
+  type: z.enum(["income", "expense"]),
+  title: z.string().min(1),
+  description: z.string().optional().nullable(),
+  amountMinor: z.union([z.string(), z.number()]),
+  accountId: z.string().min(1),
+  categoryId: z.string().min(1),
+  effectiveAt: z.string().min(1),
+  householdId: z.string().min(1).optional().nullable(),
+  ownerUserId: OwnerUserIdSchema.optional(),
+  splitOverride: z
+    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .optional()
+    .nullable(),
+});
+
+export const TransactionPatchBodySchema = z.object({
+  title: z.string().min(1).optional(),
+  description: z.string().optional().nullable(),
+  amountMinor: z.union([z.string(), z.number()]).optional(),
+  accountId: z.string().min(1).optional(),
+  categoryId: z.string().min(1).optional().nullable(),
+  effectiveAt: z.string().datetime().optional(),
+  householdId: z.string().min(1).optional().nullable(),
+  splitOverride: z
+    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .optional()
+    .nullable(),
+});
+
+export const RecurringCreateBodySchema = z.object({
+  kind: z.enum(["income", "expense"]),
+  title: z.string().min(1),
+  description: z.string().optional().nullable(),
+  amountMinor: z.union([z.string(), z.number()]),
+  accountId: z.string().min(1),
+  categoryId: z.string().min(1),
+  dayOfMonth: DayOfMonthSchema,
+  householdId: z.string().min(1).optional().nullable(),
+  ownerUserId: OwnerUserIdSchema.optional(),
+  active: z.boolean().optional(),
+  splitOverride: z
+    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .optional()
+    .nullable(),
+});
+
+export const RecurringPatchBodySchema = z.object({
+  title: z.string().min(1).optional(),
+  description: z.string().optional().nullable(),
+  amountMinor: z.union([z.string(), z.number()]).optional(),
+  accountId: z.string().min(1).optional(),
+  categoryId: z.string().min(1).optional(),
+  dayOfMonth: DayOfMonthSchema.optional(),
+  householdId: z.string().min(1).optional().nullable(),
+  ownerUserId: OwnerUserIdSchema.optional(),
+  active: z.boolean().optional(),
+  splitOverride: z
+    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .optional()
+    .nullable(),
+});

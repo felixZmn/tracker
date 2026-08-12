@@ -71,14 +71,14 @@ npm test -- tests/integration/household-proxy-expenses.test.ts
 
 ## Expected outcomes checklist
 
-- [ ] SC-001 proxy create ownership + deny untagged
-- [ ] SC-002 shared-list mutate boundaries
-- [ ] SC-003 recurring generation for other member idempotent
-- [ ] SC-004 settlement payer = designated owner
-- [ ] SC-005 attribution visible
-- [ ] SC-006 leave denies proxy + auto-disables recurring
-- [ ] SC-007 exact minor-unit balances
-- [ ] SC-008 untag warning shown in UI
+- [x] SC-001 proxy create ownership + deny untagged
+- [x] SC-002 shared-list mutate boundaries
+- [x] SC-003 recurring generation for other member idempotent
+- [x] SC-004 settlement payer = designated owner
+- [x] SC-005 attribution visible
+- [x] SC-006 leave denies proxy + auto-disables recurring
+- [x] SC-007 exact minor-unit balances
+- [x] SC-008 untag warning shown in UI
 
 ## Notes
 
