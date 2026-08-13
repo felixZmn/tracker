@@ -1,0 +1,277 @@
+openapi: 3.1.0
+info:
+  title: Tracker API — 008 Household Members & Configurable Splits
+  version: 0.8.0
+  description: |
+    Contract deltas for feature 008. Extends `/api/v1` household membership and split surfaces.
+    Shares are integer basis points totaling 10000. Session (OIDC) auth required.
+    Roster labels are derived (displayName else email); never include tokens or secrets.
+servers:
+  - url: /api/v1
+
+paths:
+  /households/{householdId}/members:
+    get:
+      summary: List active members (with current shares) and pending invites
+      operationId: listHouseholdMembers
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdRoster"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Not an active member of this household
+
+  /households/{householdId}/members/{userId}:
+    delete:
+      summary: Leave (self) or remove another member
+      description: |
+        Actor must be an active member. Deleting `userId` equal to the session user is leave;
+        any other current member may be removed. Optional body supplies a replacement default
+        split for remaining members. If omitted, remaining shares are scaled in proportion
+        (R=0 falls back to equal shares). Blocked (409) when FR-010 unsettled months exist
+        or when this would leave zero active members.
+      operationId: removeHouseholdMember
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberExitRequest"
+      responses:
+        "204":
+          description: Left or removed; new current split version created
+        "400":
+          description: Invalid replacement shares (wrong members or total)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Not an active member
+        "404":
+          description: Target is not an active member
+        "409":
+          description: Unsettled months (named) or last remaining member
+
+  /households/{householdId}/split-ratios:
+    get:
+      summary: List historized split ratio versions (shares include labels)
+      operationId: listSplitRatios
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SplitRatioVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Not an active member
+    post:
+      summary: Create a new default split version (any active member)
+      operationId: createSplitRatio
+      parameters:
+        - $ref: "#/components/parameters/householdId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRatioCreate"
+      responses:
+        "201":
+          description: Created; previous current version closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SplitRatioVersion"
+        "400":
+          description: Shares missing a current member or not totaling 10000
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Not an active member
+
+  /invites/{inviteId}/accept:
+    post:
+      summary: Accept invite (invitee sets full split for everyone)
+      operationId: acceptInvite
+      parameters:
+        - name: inviteId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRatioCreate"
+      responses:
+        "200":
+          description: Membership active; new current split from invitee shares
+        "400":
+          description: Shares must include exactly all members after accept and sum to 10000
+        "409":
+          description: Currency mismatch or invite not pending
+
+  /invites/token/{token}/accept:
+    post:
+      summary: Accept invite by token (same share rules as acceptInvite)
+      operationId: acceptInviteByToken
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SplitRatioCreate"
+      responses:
+        "200":
+          description: Membership active
+        "400":
+          description: Invalid shares
+        "409":
+          description: Currency mismatch or invite not pending
+
+components:
+  parameters:
+    householdId:
+      name: householdId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    Unauthorized:
+      description: Not authenticated
+
+  schemas:
+    ShareBps:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: Basis points; household default shares must sum to 10000
+
+    SplitShareInput:
+      type: object
+      required: [userId, shareBps]
+      properties:
+        userId:
+          type: string
+        shareBps:
+          $ref: "#/components/schemas/ShareBps"
+        label:
+          type: string
+          description: Display-only; ignored on write
+
+    SplitRatioCreate:
+      type: object
+      required: [shares]
+      properties:
+        shares:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitShareInput"
+        effectiveFrom:
+          type: string
+          format: date-time
+          description: Defaults to now if omitted (POST split-ratios only)
+
+    SplitRatioVersion:
+      type: object
+      required: [id, householdId, effectiveFrom, shares]
+      properties:
+        id: { type: string }
+        householdId: { type: string }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: string, format: date-time, nullable: true }
+        shares:
+          type: array
+          items:
+            $ref: "#/components/schemas/SplitShareInput"
+
+    HouseholdMember:
+      type: object
+      required: [userId, label, shareBps]
+      properties:
+        userId: { type: string }
+        displayName: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        label:
+          type: string
+          description: displayName if set, else email, else "Member"
+        shareBps:
+          $ref: "#/components/schemas/ShareBps"
+
+    PendingHouseholdInvite:
+      type: object
+      required: [id, inviteeEmail]
+      properties:
+        id: { type: string }
+        inviteeEmail: { type: string, format: email }
+        expiresAt: { type: string, format: date-time, nullable: true }
+
+    HouseholdRoster:
+      type: object
+      required: [items, pendingInvites]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HouseholdMember"
+        pendingInvites:
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingHouseholdInvite"
+
+    MemberExitRequest:
+      type: object
+      properties:
+        shares:
+          type: array
+          description: Optional replacement split for remaining members only
+          items:
+            $ref: "#/components/schemas/SplitShareInput"
+
+    UnsettledMonthsError:
+      type: object
+      description: 409 body shape when leave/remove is blocked by FR-010
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: conflict
+            message:
+              type: string
+              description: Must name the blocking YYYY-MM months
