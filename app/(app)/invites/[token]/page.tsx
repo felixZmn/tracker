@@ -13,18 +13,14 @@ type InviteDetail = {
   status: string;
   expiresAt: string;
   household: { name: string; currency: string };
-  suggestedShares?: { userId: string; shareBps: number }[];
+  suggestedShares?: { userId: string; shareBps: number; label?: string }[];
 };
 
-export default function InviteAcceptPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+export default function InviteAcceptPage({ params }: { params: Promise<{ token: string }> }) {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [invite, setInvite] = useState<InviteDetail | null>(null);
-  const [shares, setShares] = useState<{ userId: string; shareBps: number }[]>([]);
+  const [shares, setShares] = useState<{ userId: string; shareBps: number; label?: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -89,10 +85,10 @@ export default function InviteAcceptPage({
   return (
     <div className="max-w-lg rounded-soft border border-line bg-surface p-6 shadow-soft sm:p-8">
       <h1 className="font-[family-name:var(--font-display)] text-2xl tracking-tight text-ink">
-        Join {invite.household.name}
+        Join {invite.household?.name ?? "household"}
       </h1>
       <p className="mt-2 text-sm text-muted">
-        Currency: {invite.household.currency}. Expires{" "}
+        Household currency is {invite.household?.currency ?? "unknown"}. This invite expires{" "}
         {new Date(invite.expiresAt).toLocaleString()}.
       </p>
 

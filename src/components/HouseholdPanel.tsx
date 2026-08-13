@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { formatSharePercent } from "@/src/components/SplitOverrideEditor";
 
 type Household = { id: string; name: string; currency: string };
 type SplitVersion = {
@@ -19,24 +20,12 @@ export function HouseholdPanel() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [history, setHistory] = useState<SplitVersion[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<
-    { id: string; household: { name: string; currency: string }; householdId: string }[]
-  >([]);
 
   const load = useCallback(async () => {
-    const [hRes, pRes] = await Promise.all([
-      fetch("/api/v1/households"),
-      fetch("/api/v1/invites/pending"),
-    ]);
+    const hRes = await fetch("/api/v1/households");
     if (hRes.ok) {
       const data = (await hRes.json()) as { items: Household[] };
       setItems(data.items);
-    }
-    if (pRes.ok) {
-      const data = (await pRes.json()) as {
-        items: { id: string; householdId: string; household: { name: string; currency: string } }[];
-      };
-      setPending(data.items);
     }
   }, []);
 
@@ -87,53 +76,12 @@ export function HouseholdPanel() {
     }
   }
 
-  async function acceptPending(inviteId: string) {
-    setError(null);
-    const detailRes = await fetch(`/api/v1/invites/${inviteId}`);
-    if (!detailRes.ok) {
-      setError("Could not load invite");
-      return;
-    }
-    const detail = (await detailRes.json()) as {
-      suggestedShares: { userId: string; shareBps: number }[];
-    };
-    const res = await fetch(`/api/v1/invites/${inviteId}/accept`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shares: detail.suggestedShares }),
-    });
-    if (!res.ok) {
-      setError("Accept failed (check currency match)");
-      return;
-    }
-    await load();
-  }
-
   return (
     <div className="space-y-8">
-      {pending.length > 0 ? (
-        <section className="rounded-soft border border-line p-4">
-          <h2 className="font-medium text-ink">Pending invites</h2>
-          <ul className="mt-2 space-y-2 text-sm">
-            {pending.map((p) => (
-              <li key={p.id} className="flex justify-between gap-2">
-                <span>
-                  {p.household.name} ({p.household.currency})
-                </span>
-                <button
-                  type="button"
-                  className="text-accent"
-                  onClick={() => void acceptPending(p.id)}
-                >
-                  Accept help
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <form onSubmit={(e) => void createHousehold(e)} className="space-y-3 rounded-soft border border-line p-4">
+      <form
+        onSubmit={(e) => void createHousehold(e)}
+        className="space-y-3 rounded-soft border border-line p-4"
+      >
         <h2 className="font-medium text-ink">Create household</h2>
         <input
           className="w-full rounded-soft border border-line px-3 py-2"
@@ -167,10 +115,7 @@ export function HouseholdPanel() {
                   <p className="text-sm text-muted">{h.currency}</p>
                 </div>
                 <div className="flex gap-2">
-                  <Link
-                    href={`/households/${h.id}/dashboard`}
-                    className="text-sm text-accent"
-                  >
+                  <Link href={`/households/${h.id}/dashboard`} className="text-sm text-accent">
                     Dashboard
                   </Link>
                   <button
@@ -180,10 +125,7 @@ export function HouseholdPanel() {
                   >
                     Split history
                   </button>
-                  <Link
-                    href={`/households/${h.id}/settle`}
-                    className="text-sm text-accent"
-                  >
+                  <Link href={`/households/${h.id}/settle`} className="text-sm text-accent">
                     Settle
                   </Link>
                 </div>
@@ -212,11 +154,9 @@ export function HouseholdPanel() {
                 <ul className="mt-3 space-y-2 text-xs text-muted">
                   {history.map((v) => (
                     <li key={v.id}>
-                      {new Date(v.effectiveFrom).toISOString()} →{" "}
-                      {v.effectiveTo ? new Date(v.effectiveTo).toISOString() : "current"}:{" "}
-                      {v.shares
-                        .map((s) => `${s.userId.slice(0, 6)}… ${(s.shareBps / 100).toFixed(2)}%`)
-                        .join(", ")}
+                      {new Date(v.effectiveFrom).toLocaleDateString()} →{" "}
+                      {v.effectiveTo ? new Date(v.effectiveTo).toLocaleDateString() : "current"}:{" "}
+                      {v.shares.map((s) => formatSharePercent(s.shareBps)).join(" / ")}
                     </li>
                   ))}
                 </ul>
@@ -225,7 +165,7 @@ export function HouseholdPanel() {
           ))}
         </ul>
       </section>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>
   );
 }

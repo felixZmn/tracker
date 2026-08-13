@@ -4,7 +4,7 @@ OIDC-only web app for personal and household expense/income tracking with exact 
 
 ## Prerequisites
 
-- Node.js 22+
+- Node.js 26+
 - pnpm
 - Docker (PostgreSQL)
 

@@ -8,7 +8,7 @@ Validation guide for `006-helm-k8s-deploy`. Prove chart variants, private OCI co
 - Docker (or compatible) for image build
 - `kubectl` access to a cluster **or** use `helm template` only for offline checks
 - GitHub repo permissions for ghcr.io package write (for publish path)
-- pnpm + Node 22 for app build (as today)
+- pnpm + Node 26 for app build (as today)
 
 See also: [helm-values.yaml](./contracts/helm-values.yaml), [oci-artifacts.md](./oci-artifacts.md), [renovate-policy.md](./contracts/renovate-policy.md), [data-model.md](./data-model.md), [tests/chart/](../../tests/chart/) (once implemented).
 
