@@ -2,7 +2,11 @@ import { prisma } from "@/src/server/db/prisma";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import { ServiceError } from "@/src/server/api/service-error";
 import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
-import { getHouseholdForMember, getEffectiveShares } from "@/src/server/services/household-service";
+import {
+  getEffectiveShares,
+  getHouseholdForMember,
+  householdMemberLabel,
+} from "@/src/server/services/household-service";
 import {
   computeSettlementObligations,
   type SettlementTxInput,
@@ -21,6 +25,7 @@ export type WhoOwesWhom = {
   currency: string;
   status: WhoOwesWhomStatus;
   obligations: WhoOwesWhomObligation[];
+  memberLabels: Record<string, string>;
 };
 
 function parseOverride(raw: unknown): { userId: string; shareBps: number }[] | null {
@@ -83,6 +88,20 @@ export async function getWhoOwesWhom(
     status = "stale";
   }
 
+  const memberIds = [
+    ...new Set(obligations.flatMap((o) => [o.fromUserId, o.toUserId])),
+  ];
+  const users = memberIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: memberIds } },
+        select: { id: true, displayName: true, email: true },
+      })
+    : [];
+  const memberLabels: Record<string, string> = {};
+  for (const user of users) {
+    memberLabels[user.id] = householdMemberLabel(user);
+  }
+
   return {
     yearMonth: yearMonth.data,
     currency: household.currency,
@@ -92,6 +111,7 @@ export async function getWhoOwesWhom(
       toUserId: o.toUserId,
       amountMinor: o.amountMinor,
     })),
+    memberLabels,
   };
 }
 
@@ -105,5 +125,6 @@ export function serializeWhoOwesWhom(data: WhoOwesWhom) {
       toUserId: o.toUserId,
       amountMinor: moneyToString(o.amountMinor),
     })),
+    memberLabels: data.memberLabels,
   };
 }

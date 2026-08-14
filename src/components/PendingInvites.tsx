@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatSharePercent } from "@/src/components/SplitOverrideEditor";
+import {
+  SplitOverrideEditor,
+  formatSharePercent,
+} from "@/src/components/SplitOverrideEditor";
 
 type Share = { userId: string; shareBps: number; label?: string };
 
@@ -45,6 +48,7 @@ function friendlyInviteError(message: string) {
 
 export function PendingInvites() {
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, Share[]>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [currencyHint, setCurrencyHint] = useState(false);
@@ -54,6 +58,11 @@ export function PendingInvites() {
     if (invRes?.ok) {
       const data = (await invRes.json()) as { items: Invite[] };
       setInvites(data.items);
+      setDrafts(
+        Object.fromEntries(
+          data.items.map((inv) => [inv.id, inv.suggestedShares ?? []]),
+        ),
+      );
     }
   }
 
@@ -66,10 +75,11 @@ export function PendingInvites() {
     setCurrencyHint(false);
     setBusyId(invite.id);
     try {
+      const shares = drafts[invite.id] ?? invite.suggestedShares;
       const res = await fetch(`/api/v1/invites/${invite.id}/accept`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shares: invite.suggestedShares }),
+        body: JSON.stringify({ shares }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -110,19 +120,16 @@ export function PendingInvites() {
       <h2 className="font-medium text-ink">Pending invites</h2>
       <ul className="mt-3 space-y-4">
         {invites.map((inv) => {
-          const split = (inv.suggestedShares ?? [])
-            .map((s) => `${s.label ?? "Member"} ${formatSharePercent(s.shareBps)}`)
-            .join(" · ");
+          const shares = drafts[inv.id] ?? inv.suggestedShares ?? [];
+          const total = shares.reduce((acc, s) => acc + s.shareBps, 0);
+          const complete = total === 10000;
           const busy = busyId === inv.id;
           return (
             <li key={inv.id} className="space-y-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-medium text-ink">{inv.household.name}</p>
-                  <p className="text-sm text-muted">
-                    {inv.household.currency}
-                    {split ? ` · ${split}` : ""}
-                  </p>
+                  <p className="text-sm text-muted">{inv.household.currency}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -136,13 +143,28 @@ export function PendingInvites() {
                   <button
                     type="button"
                     className="rounded-soft bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-                    disabled={busy}
+                    disabled={busy || !complete}
                     onClick={() => void accept(inv)}
                   >
                     {busy ? "Working…" : "Accept"}
                   </button>
                 </div>
               </div>
+              {shares.length > 0 ? (
+                <SplitOverrideEditor
+                  shares={shares}
+                  onChange={(next) =>
+                    setDrafts((prev) => ({ ...prev, [inv.id]: next }))
+                  }
+                />
+              ) : (
+                <p className="text-xs text-muted">
+                  Suggested split:{" "}
+                  {(inv.suggestedShares ?? [])
+                    .map((s) => `${s.label ?? "Member"} ${formatSharePercent(s.shareBps)}`)
+                    .join(" · ")}
+                </p>
+              )}
             </li>
           );
         })}

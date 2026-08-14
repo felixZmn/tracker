@@ -31,7 +31,13 @@ describe("households", () => {
     userIds.push(a.user.id);
     const hh = await createHousehold(a.user.id, { name: "Home", currency: "EUR" });
     const versions = await listSplitRatioVersions(a.user.id, hh.id);
-    expect(versions[0]?.shares).toEqual([{ userId: a.user.id, shareBps: SHARE_BPS_TOTAL }]);
+    expect(versions[0]?.shares).toEqual([
+      expect.objectContaining({
+        userId: a.user.id,
+        shareBps: SHARE_BPS_TOTAL,
+        label: a.user.displayName,
+      }),
+    ]);
   });
 
   it("adopts household currency when personal currency is unset", async () => {

@@ -30,6 +30,7 @@ type WhoOwesResponse = {
     toUserId: string;
     amountMinor: string;
   }[];
+  memberLabels?: Record<string, string>;
 };
 
 export function HouseholdDashboardView({
@@ -105,6 +106,7 @@ export function HouseholdDashboardView({
             currency={whoOwes.currency}
             status={whoOwes.status}
             obligations={whoOwes.obligations}
+            memberLabels={whoOwes.memberLabels}
           />
         ) : (
           <p className="text-sm text-muted">Loading obligations…</p>

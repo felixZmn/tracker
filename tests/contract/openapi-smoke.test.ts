@@ -19,6 +19,15 @@ const CRITICAL_002 = [
   "/recurring",
 ];
 
+const CRITICAL_008 = [
+  "/households/{householdId}/members",
+  "/households/{householdId}/members/{userId}",
+  "MemberExitRequest",
+  "HouseholdRoster",
+  "shareBps",
+  "label",
+];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -46,6 +55,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_002) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 008 roster and split-share fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/008-household-members-splits/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_008) {
       expect(yaml).toContain(path);
     }
   });

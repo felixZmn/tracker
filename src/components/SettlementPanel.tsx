@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatMoneyDisplay } from "@/src/lib/format-money";
 
 type Transfer = {
   id: string;
@@ -15,6 +16,7 @@ type Settlement = {
   yearMonth: string;
   status: string;
   transfers: Transfer[];
+  memberLabels?: Record<string, string>;
 };
 
 export function SettlementPanel({ householdId }: { householdId: string }) {
@@ -97,8 +99,9 @@ export function SettlementPanel({ householdId }: { householdId: string }) {
           <ul className="space-y-1">
             {result.transfers.map((t) => (
               <li key={t.id}>
-                {t.fromUserId.slice(0, 8)}… → {t.toUserId.slice(0, 8)}…{" "}
-                {t.amountMinor} {t.currency}
+                {result.memberLabels?.[t.fromUserId] || "Member"} →{" "}
+                {result.memberLabels?.[t.toUserId] || "Member"}{" "}
+                {formatMoneyDisplay(t.amountMinor, t.currency)}
               </li>
             ))}
           </ul>

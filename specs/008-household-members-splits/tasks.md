@@ -28,8 +28,8 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **Purpose**: Wire 008 contracts and Zod shapes into the existing app (no schema migration)
 
-- [ ] T001 [P] Extend contract smoke for 008 paths and share fields (`/households/{householdId}/members`, DELETE body `shares`, labeled split shares) in `tests/contract/openapi-smoke.test.ts` against `specs/008-household-members-splits/contracts/openapi.yaml`
-- [ ] T002 [P] Add Zod schemas for roster member, pending invite, `MemberExitRequest` (`shares` optional), and optional `label` on split shares in `src/lib/schemas.ts`
+- [X] T001 [P] Extend contract smoke for 008 paths and share fields (`/households/{householdId}/members`, DELETE body `shares`, labeled split shares) in `tests/contract/openapi-smoke.test.ts` against `specs/008-household-members-splits/contracts/openapi.yaml`
+- [X] T002 [P] Add Zod schemas for roster member, pending invite, `MemberExitRequest` (`shares` optional), and optional `label` on split shares in `src/lib/schemas.ts`
 
 ---
 
@@ -39,10 +39,10 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete
 
-- [ ] T003 Implement `householdMemberLabel` (`displayName` else `email` else `"Member"`) in `src/server/services/household-service.ts` (or a small helper next to it) so roster, split history, and editors never show opaque ids as the only identity
-- [ ] T004 [P] Add failing unit tests for `scaleRemainingShares` in `tests/unit/split.test.ts`: proportion 5000/3000/2000 remove last → remaining sum exactly 10000; leftover by ascending `userId`; `R=0` uses equal split among remaining (same leftover rule as `equalShares`)
-- [ ] T005 Implement `scaleRemainingShares` in `src/server/domain/split.ts` per `specs/008-household-members-splits/research.md` §4 and spec **FR-012**: integer floor `old_i * 10000 / R`, leftover +1 by ascending `userId`; when remaining prior shares total 0 (`R=0`) assign equal shares among remaining
-- [ ] T006 Make T004 pass against `src/server/domain/split.ts`
+- [X] T003 Implement `householdMemberLabel` (`displayName` else `email` else `"Member"`) in `src/server/services/household-service.ts` (or a small helper next to it) so roster, split history, and editors never show opaque ids as the only identity
+- [X] T004 [P] Add failing unit tests for `scaleRemainingShares` in `tests/unit/split.test.ts`: proportion 5000/3000/2000 remove last → remaining sum exactly 10000; leftover by ascending `userId`; `R=0` uses equal split among remaining (same leftover rule as `equalShares`)
+- [X] T005 Implement `scaleRemainingShares` in `src/server/domain/split.ts` per `specs/008-household-members-splits/research.md` §4 and spec **FR-012**: integer floor `old_i * 10000 / R`, leftover +1 by ascending `userId`; when remaining prior shares total 0 (`R=0`) assign equal shares among remaining
+- [X] T006 Make T004 pass against `src/server/domain/split.ts`
 
 **Checkpoint**: Labels and scale math ready; user stories can proceed
 
@@ -59,14 +59,14 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation.**
 > Money/`shareBps` assertions MUST be exact. Authz tests MUST prove denied cross-user access.
 
-- [ ] T007 [P] [US1] Integration tests in `tests/integration/household-members-roster.test.ts`: roster lists active members with labels (not id-only), `shareBps` sum 10000, pending invitee not in `items`, non-member GET 403; after a 10000/0 default, the 0% member remains in `items` with `shareBps=0` (FR-016)
+- [X] T007 [P] [US1] Integration tests in `tests/integration/household-members-roster.test.ts`: roster lists active members with labels (not id-only), `shareBps` sum 10000, pending invitee not in `items`, non-member GET 403; after a 10000/0 default, the 0% member remains in `items` with `shareBps=0` (FR-016)
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] Implement `listHouseholdRoster` in `src/server/services/household-service.ts`: active memberships + current split shares (`effectiveTo` null) + pending non-expired invites; `getHouseholdForMember` gate
-- [ ] T009 [US1] Add `GET` handler in `app/api/v1/households/[householdId]/members/route.ts` returning `{ items, pendingInvites }` per `specs/008-household-members-splits/contracts/openapi.yaml`
-- [ ] T010 [US1] Render members view in `src/components/HouseholdPanel.tsx` (names/labels, current %, pending invites distinct from members) on `app/(app)/households/page.tsx`
-- [ ] T011 [US1] Make T007 (and T001 roster path) pass against the GET route and `listHouseholdRoster`
+- [X] T008 [US1] Implement `listHouseholdRoster` in `src/server/services/household-service.ts`: active memberships + current split shares (`effectiveTo` null) + pending non-expired invites; `getHouseholdForMember` gate
+- [X] T009 [US1] Add `GET` handler in `app/api/v1/households/[householdId]/members/route.ts` returning `{ items, pendingInvites }` per `specs/008-household-members-splits/contracts/openapi.yaml`
+- [X] T010 [US1] Render members view in `src/components/HouseholdPanel.tsx` (names/labels, current %, pending invites distinct from members) on `app/(app)/households/page.tsx`
+- [X] T011 [US1] Make T007 (and T001 roster path) pass against the GET route and `listHouseholdRoster`
 
 **Checkpoint**: US1 demoable — roster visible and deny-closed
 
@@ -80,15 +80,15 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 2 (MANDATORY — authz + money) ⚠️
 
-- [ ] T012 [US2] Integration tests in `tests/integration/household-members-splits.test.ts`: POST split-ratios 7000/3000; reject total ≠ 10000 or missing member (prior version unchanged); household expenses before/after the change without override allocate via `allocateByShareBps` / who-owes-whom; an expense **with** a per-expense override keeps that override after the default change (CR-003/FR-014); 0% member owes 0; GET split-ratios shares include non-empty `label` (not id-only) for current and prior versions (SC-007/FR-006)
-- [ ] T013 [US2] Integration tests in `tests/integration/household-members-splits.test.ts` (same file as T012 — do not parallelize): invitee accept with custom shares including all members succeeds; accept omitting invitee or wrong total rejected and invite stays pending
+- [X] T012 [US2] Integration tests in `tests/integration/household-members-splits.test.ts`: POST split-ratios 7000/3000; reject total ≠ 10000 or missing member (prior version unchanged); household expenses before/after the change without override allocate via `allocateByShareBps` / who-owes-whom; an expense **with** a per-expense override keeps that override after the default change (CR-003/FR-014); 0% member owes 0; GET split-ratios shares include non-empty `label` (not id-only) for current and prior versions (SC-007/FR-006)
+- [X] T013 [US2] Integration tests in `tests/integration/household-members-splits.test.ts` (same file as T012 — do not parallelize): invitee accept with custom shares including all members succeeds; accept omitting invitee or wrong total rejected and invite stays pending
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Include `label` on each share in `listSplitRatioVersions` / GET `app/api/v1/households/[householdId]/split-ratios/route.ts` using `householdMemberLabel` (join `User`); T012 must fail until labels are present
-- [ ] T015 [US2] Add default-split editor on the members view in `src/components/HouseholdPanel.tsx` using `src/components/SplitOverrideEditor.tsx` (labels from roster), `POST /api/v1/households/{id}/split-ratios`, and labeled split history
-- [ ] T016 [US2] Wire `SplitOverrideEditor` into `src/components/PendingInvites.tsx` so in-app accept POSTs the edited `shares` (token page `app/(app)/invites/[token]/page.tsx` already has the editor — keep)
-- [ ] T017 [US2] Make T012–T013 pass; confirm editor rejects incomplete totals in the UI before save
+- [X] T014 [US2] Include `label` on each share in `listSplitRatioVersions` / GET `app/api/v1/households/[householdId]/split-ratios/route.ts` using `householdMemberLabel` (join `User`); T012 must fail until labels are present
+- [X] T015 [US2] Add default-split editor on the members view in `src/components/HouseholdPanel.tsx` using `src/components/SplitOverrideEditor.tsx` (labels from roster), `POST /api/v1/households/{id}/split-ratios`, and labeled split history
+- [X] T016 [US2] Wire `SplitOverrideEditor` into `src/components/PendingInvites.tsx` so in-app accept POSTs the edited `shares` (token page `app/(app)/invites/[token]/page.tsx` already has the editor — keep)
+- [X] T017 [US2] Make T012–T013 pass; confirm editor rejects incomplete totals in the UI before save
 
 **Checkpoint**: US2 demoable — free default split + invitee-chosen join split
 
@@ -102,15 +102,15 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 3 (MANDATORY — authz + money) ⚠️
 
-- [ ] T018 [P] [US3] Integration tests in `tests/integration/household-members-leave.test.ts`: 409 when unsettled expense lists leaver in effective split but they are not payer (UTC `YYYY-MM` named); 409 when they are payer; no block when unsettled expenses neither list them nor are paid by them; leave with no body scales remaining `shareBps` exactly via `scaleRemainingShares`; leave of a 100% member with no body assigns equal shares among remaining (FR-012 `R=0`); leave with valid remaining-only shares uses those; invalid shares 400 and membership unchanged; last member 409; after leave GET roster 403 and personal txs still listed
+- [X] T018 [P] [US3] Integration tests in `tests/integration/household-members-leave.test.ts`: 409 when unsettled expense lists leaver in effective split but they are not payer (UTC `YYYY-MM` named); 409 when they are payer; no block when unsettled expenses neither list them nor are paid by them; leave with no body scales remaining `shareBps` exactly via `scaleRemainingShares`; leave of a 100% member with no body assigns equal shares among remaining (FR-012 `R=0`); leave with valid remaining-only shares uses those; invalid shares 400 and membership unchanged; last member 409; after leave GET roster 403 and personal txs still listed
 
 ### Implementation for User Story 3
 
-- [ ] T019 [US3] Rewrite `unsettledMonthsForMember` in `src/server/services/membership-service.ts` for FR-010: non-voided household **expenses** only; UTC calendar months (`utcMonthRange` / `YYYY-MM`); block month if no `Settlement status=active` and (payer is target **or** target listed in effective split including 0%)
-- [ ] T020 [US3] Extend `removeHouseholdMember` in `src/server/services/membership-service.ts`: optional `shares`; validate remaining members + sum 10000 or scale via `scaleRemainingShares`; one Prisma transaction with status `left`, 007 recurring auto-disable, close current split version, create new version (`createdByUserId` = actor)
-- [ ] T021 [US3] Parse optional JSON body on `DELETE` in `app/api/v1/households/[householdId]/members/[userId]/route.ts`; map validation to 400 and FR-010/last-member to 409 with months in the message
-- [ ] T022 [US3] Add Leave (self) on `src/components/HouseholdPanel.tsx`: in-product confirmation (FR-015), optional remaining-split editor, call DELETE as session user, show named months on 409
-- [ ] T023 [US3] Make T018 pass against membership-service and DELETE route
+- [X] T019 [US3] Rewrite `unsettledMonthsForMember` in `src/server/services/membership-service.ts` for FR-010: non-voided household **expenses** only; UTC calendar months (`utcMonthRange` / `YYYY-MM`); block month if no `Settlement status=active` and (payer is target **or** target listed in effective split including 0%)
+- [X] T020 [US3] Extend `removeHouseholdMember` in `src/server/services/membership-service.ts`: optional `shares`; validate remaining members + sum 10000 or scale via `scaleRemainingShares`; one Prisma transaction with status `left`, 007 recurring auto-disable, close current split version, create new version (`createdByUserId` = actor)
+- [X] T021 [US3] Parse optional JSON body on `DELETE` in `app/api/v1/households/[householdId]/members/[userId]/route.ts`; map validation to 400 and FR-010/last-member to 409 with months in the message
+- [X] T022 [US3] Add Leave (self) on `src/components/HouseholdPanel.tsx`: in-product confirmation (FR-015), optional remaining-split editor, call DELETE as session user, show named months on 409
+- [X] T023 [US3] Make T018 pass against membership-service and DELETE route
 
 **Checkpoint**: US3 demoable — leave works with scale/explicit split and FR-010 gate
 
@@ -124,12 +124,12 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 4 (MANDATORY — authz + money) ⚠️
 
-- [ ] T024 [P] [US4] Integration tests in `tests/integration/household-members-remove.test.ts`: active member A DELETE B succeeds when FR-010 clear; B cannot GET roster; A cannot bypass last-member or FR-010 (UTC `YYYY-MM` named); non-member C DELETE 403; invalid replacement shares 400 leaves B active
+- [X] T024 [P] [US4] Integration tests in `tests/integration/household-members-remove.test.ts`: active member A DELETE B succeeds when FR-010 clear; B cannot GET roster; A cannot bypass last-member or FR-010 (UTC `YYYY-MM` named); non-member C DELETE 403; invalid replacement shares 400 leaves B active
 
 ### Implementation for User Story 4
 
-- [ ] T025 [US4] Add Remove action for other members (not self) on `src/components/HouseholdPanel.tsx` with confirmation naming the person, optional replacement split, same DELETE endpoint as leave
-- [ ] T026 [US4] Make T024 pass; confirm Leave vs Remove copy so self-exit is not labeled Remove
+- [X] T025 [US4] Add Remove action for other members (not self) on `src/components/HouseholdPanel.tsx` with confirmation naming the person, optional replacement split, same DELETE endpoint as leave
+- [X] T026 [US4] Make T024 pass; confirm Leave vs Remove copy so self-exit is not labeled Remove
 
 **Checkpoint**: US4 demoable — any member can remove another under the same gates
 
@@ -139,9 +139,9 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **Purpose**: Label consistency, navigation, quickstart proof
 
-- [ ] T027 [P] Load member labels from `GET /api/v1/households/{id}/members` in `src/components/AddTransactionDialog.tsx` and `src/components/RecurringSettings.tsx` instead of slicing `userId` from split history
-- [ ] T028 [P] Add a Members link from `app/(app)/households/[householdId]/dashboard/page.tsx` (and/or `src/components/HouseholdDashboardView.tsx`) to `/households` roster for that household
-- [ ] T029 Run `specs/008-household-members-splits/quickstart.md` validation (`pnpm test -- tests/unit/split.test.ts tests/integration/household-members-roster.test.ts tests/integration/household-members-splits.test.ts tests/integration/household-members-leave.test.ts tests/integration/household-members-remove.test.ts` and contract smoke)
+- [X] T027 [P] Load member labels from `GET /api/v1/households/{id}/members` in `src/components/AddTransactionDialog.tsx` and `src/components/RecurringSettings.tsx` instead of slicing `userId` from split history
+- [X] T028 [P] Add a Members link from `app/(app)/households/[householdId]/dashboard/page.tsx` (and/or `src/components/HouseholdDashboardView.tsx`) to `/households` roster for that household
+- [X] T029 Run `specs/008-household-members-splits/quickstart.md` validation (`pnpm test -- tests/unit/split.test.ts tests/integration/household-members-roster.test.ts tests/integration/household-members-splits.test.ts tests/integration/household-members-leave.test.ts tests/integration/household-members-remove.test.ts` and contract smoke)
 
 **Checkpoint**: Feature matches quickstart; labels consistent across household UIs
 

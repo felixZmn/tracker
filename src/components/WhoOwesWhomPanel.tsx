@@ -26,7 +26,7 @@ function statusBadge(status: WhoOwesWhomPanelProps["status"]) {
 }
 
 function userLabel(userId: string, labels?: Record<string, string>): string {
-  return labels?.[userId] ?? `${userId.slice(0, 8)}…`;
+  return labels?.[userId] || "Member";
 }
 
 export function WhoOwesWhomPanel({
