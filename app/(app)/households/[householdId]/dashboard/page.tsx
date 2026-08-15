@@ -53,7 +53,7 @@ export default async function HouseholdDashboardPage({
             Members
           </Link>
           <Link
-            href={`/households/${householdId}/settle`}
+            href={`/households/${householdId}/settle?month=${yearMonth}`}
             className="text-sm text-accent hover:underline"
           >
             Settle month
