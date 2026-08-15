@@ -1,0 +1,179 @@
+openapi: 3.0.3
+info:
+  title: Tracker API — Category expense trends (010)
+  version: 0.10.0
+  description: |
+    New read endpoints for expenses-by-category over the same UTC month
+    window as income vs expenses. Ordinary type=expense only. No schema
+    migration. Existing /dashboard/trends and household trends are unchanged.
+
+    Money fields are integer minor units as decimal strings (never floats).
+servers:
+  - url: /api/v1
+
+paths:
+  /dashboard/category-trends:
+    get:
+      summary: Personal expenses by category over recent UTC months
+      operationId: getDashboardCategoryTrends
+      description: |
+        Signed-in user's non-voided type=expense rows in the window.
+        Grouped by category name (Uncategorized if none). Household-tagged
+        payments the user made are included at full amount. Transfers and
+        settlement ledger rows are omitted.
+
+        categories lists only labels with at least one non-zero month.
+        Each series includes every window month (zero filled).
+        defaultCategoryLabel follows FR-005 (largest in endMonth, else
+        largest in window, ties by name).
+      parameters:
+        - name: endMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+        - name: months
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 6
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryTrendOverview"
+              examples:
+                groceriesAndRent:
+                  summary: Two categories; default is largest in endMonth
+                  value:
+                    currency: EUR
+                    endMonth: "2026-08"
+                    months: ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"]
+                    defaultCategoryLabel: Groceries
+                    categories:
+                      - label: Groceries
+                        months:
+                          - yearMonth: "2026-03"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-04"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-05"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-06"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-07"
+                            expenseTotalMinor: "4000"
+                          - yearMonth: "2026-08"
+                            expenseTotalMinor: "8000"
+                      - label: Rent
+                        months:
+                          - yearMonth: "2026-03"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-04"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-05"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-06"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-07"
+                            expenseTotalMinor: "0"
+                          - yearMonth: "2026-08"
+                            expenseTotalMinor: "5000"
+        "401":
+          description: Unauthenticated
+        "400":
+          description: Invalid endMonth or months
+
+  /households/{householdId}/dashboard/category-trends:
+    get:
+      summary: Household expenses by category over recent UTC months
+      operationId: getHouseholdCategoryTrends
+      description: |
+        Household-scoped type=expense only (same membership gate as
+        household cashflow/trends). Grouped by category name across members.
+        Personal-only expenses and personal settlement rows are omitted.
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: endMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+        - name: months
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 6
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryTrendOverview"
+        "401":
+          description: Unauthenticated
+        "403":
+          description: Not an active household member
+        "400":
+          description: Invalid endMonth or months
+
+components:
+  schemas:
+    MoneyMinor:
+      type: string
+      description: Integer minor units as a decimal string (non-negative here)
+    CategoryTrendMonth:
+      type: object
+      required: [yearMonth, expenseTotalMinor]
+      properties:
+        yearMonth:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}$'
+        expenseTotalMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+    CategoryTrendSeries:
+      type: object
+      required: [label, months]
+      properties:
+        label:
+          type: string
+          description: Category name, or Uncategorized
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTrendMonth"
+    CategoryTrendOverview:
+      type: object
+      required: [currency, endMonth, months, categories]
+      properties:
+        currency:
+          type: string
+        endMonth:
+          type: string
+          pattern: '^[0-9]{4}-[0-9]{2}$'
+        months:
+          type: array
+          items:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+        defaultCategoryLabel:
+          type: string
+          nullable: true
+          description: Null when categories is empty
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTrendSeries"
