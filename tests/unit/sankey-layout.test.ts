@@ -183,4 +183,84 @@ describe("buildSankeyModel (shared by personal + household CashflowSankey)", () 
       }),
     ).toBeNull();
   });
+
+  it("places settlement received on the left and settlement paid on the right", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Settlements received — Flat", amountMinor: "50" }],
+      expenses: [{ label: "Settlements paid — House", amountMinor: "30" }],
+      leftoverMinor: "20",
+    });
+
+    expect(model).not.toBeNull();
+    const received = model!.nodes.find((n) => n.name === "Settlements received — Flat");
+    const paid = model!.nodes.find((n) => n.name === "Settlements paid — House");
+    const leftover = model!.nodes.find((n) => n.kind === "leftover");
+
+    expect(received?.kind).toBe("income");
+    expect(received?.side).toBe("left");
+    expect(paid?.kind).toBe("expense");
+    expect(paid?.side).toBe("right");
+    expect(leftover?.side).toBe("right");
+  });
+
+  it("places leftover on the right when leftoverMinor is positive with settlements", () => {
+    const model = buildSankeyModel({
+      incomes: [
+        { label: "Salary", amountMinor: "80" },
+        { label: "Settlements received — Flat", amountMinor: "20" },
+      ],
+      expenses: [{ label: "Food", amountMinor: "10" }],
+      leftoverMinor: "90",
+    });
+
+    expect(model).not.toBeNull();
+    expect(model!.nodes.find((n) => n.kind === "leftover")?.side).toBe("right");
+    expect(model!.nodes.some((n) => n.kind === "shortfall")).toBe(false);
+  });
+
+  it("places shortfall on the left when leftoverMinor is negative with settlements", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Settlements received — Flat", amountMinor: "50" }],
+      expenses: [{ label: "Groceries", amountMinor: "100" }],
+      leftoverMinor: "-50",
+    });
+
+    expect(model).not.toBeNull();
+    expect(model!.nodes.find((n) => n.kind === "shortfall")?.side).toBe("left");
+    expect(model!.nodes.some((n) => n.kind === "leftover")).toBe(false);
+  });
+
+  it("conserves hub mass when settlement nodes are present", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Settlements received — Flat", amountMinor: "50" }],
+      expenses: [{ label: "Groceries", amountMinor: "100" }],
+      leftoverMinor: "-50",
+    });
+
+    expect(model).not.toBeNull();
+    const hub = model!.nodes.find((n) => n.kind === "hub")!;
+    const inbound = model!.links
+      .filter((l) => l.targetId === hub.id)
+      .reduce((sum, l) => sum + l.value, 0);
+    const outbound = model!.links
+      .filter((l) => l.sourceId === hub.id)
+      .reduce((sum, l) => sum + l.value, 0);
+
+    expect(inbound).toBe(outbound);
+    expect(inbound).toBe(100);
+  });
+
+  it("keeps a 1 minor-unit settlement node (not dropped)", () => {
+    const model = buildSankeyModel({
+      incomes: [{ label: "Settlements received — Flat", amountMinor: "1" }],
+      expenses: [],
+      leftoverMinor: "1",
+    });
+
+    expect(model).not.toBeNull();
+    const received = model!.nodes.find((n) => n.name === "Settlements received — Flat");
+    expect(received).toBeDefined();
+    expect(received!.amountMinor).toBe(1n);
+    expect(received!.side).toBe("left");
+  });
 });

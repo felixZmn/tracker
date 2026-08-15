@@ -28,6 +28,14 @@ const CRITICAL_008 = [
   "label",
 ];
 
+const CRITICAL_009 = [
+  "/dashboard/cashflow",
+  "/dashboard/trends",
+  "Settlements received",
+  "Settlements paid",
+  "income/expense only",
+];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -65,6 +73,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_008) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 009 personal settlement cashflow semantics", () => {
+    const yaml = readFileSync(
+      resolve("specs/009-sankey-settlements/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_009) {
       expect(yaml).toContain(path);
     }
   });

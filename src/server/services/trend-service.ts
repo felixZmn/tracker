@@ -2,6 +2,7 @@ import { prisma } from "@/src/server/db/prisma";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import { ServiceError } from "@/src/server/api/service-error";
 import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
+import { classifySettlementDirection } from "@/src/server/domain/cashflow";
 
 export type TrendMonth = {
   yearMonth: string;
@@ -56,10 +57,15 @@ export async function getPersonalTrends(
     where: {
       userId,
       voidedAt: null,
-      type: { in: ["income", "expense"] },
+      type: { in: ["income", "expense", "settlement"] },
       effectiveAt: { gte: start, lt: end },
     },
-    select: { type: true, amountMinor: true, effectiveAt: true },
+    select: {
+      type: true,
+      amountMinor: true,
+      effectiveAt: true,
+      settlementTransfer: { select: { fromUserId: true, toUserId: true } },
+    },
   });
 
   const totals = new Map<string, { income: bigint; expense: bigint }>();
@@ -77,6 +83,13 @@ export async function getPersonalTrends(
       bucket.income += tx.amountMinor;
     } else if (tx.type === "expense") {
       bucket.expense += tx.amountMinor;
+    } else if (tx.type === "settlement") {
+      const direction = classifySettlementDirection(userId, tx.settlementTransfer);
+      if (direction === "received") {
+        bucket.income += tx.amountMinor;
+      } else if (direction === "paid") {
+        bucket.expense += tx.amountMinor;
+      }
     }
   }
 
