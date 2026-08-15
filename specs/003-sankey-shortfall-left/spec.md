@@ -48,7 +48,7 @@ Wherever the cashflow Sankey is shown (personal dashboard and household dashboar
 - Month with incomes but no expenses (leftover on the right equals all income; no shortfall).
 - Month with expenses but no incomes (shortfall on the left equals all expenses).
 - Exact break-even month (income = expense): neither leftover nor shortfall node.
-- Many income categories plus a shortfall label (labels remain readable; no clipping).
+- Many income categories plus a shortfall label (labels remain readable on **both** sides; no clipping or truncation at either edge, including when labels are long).
 - Very small shortfall amounts still shown with exact minor-unit values.
 
 ## Requirements *(mandatory)*
@@ -95,6 +95,6 @@ Wherever the cashflow Sankey is shown (personal dashboard and household dashboar
 
 - This feature only changes Sankey **layout meaning** for shortfall vs leftover; it does not change how monthly income/expense totals are computed.
 - Break-even months omit both leftover and shortfall nodes.
-- Label readability / padding rules from prior dashboard work still apply.
+- Label readability / padding rules from prior dashboard work still apply: **both** left and right Sankey labels MUST stay fully visible (no clipping or truncation). Side space MUST grow with the longest label on that side; a fixed inset that only fits short names is not enough.
 - UTC calendar months remain the period boundary for cashflow overviews.
 - No new user-facing settings are required; the layout rule is always on.

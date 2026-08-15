@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSankeyModel,
+  CHART_WIDTH,
+  estimateLabelWidth,
+  innerSankeyWidth,
+  LABEL_EDGE,
+  LABEL_GAP,
+  LABEL_PAD,
   labelsWithinChartBounds,
+  sideLabelPads,
+  svgWidthForPads,
 } from "@/src/lib/sankey-layout";
 
 /** Personal dashboard and HouseholdDashboardView both render CashflowSankey → buildSankeyModel. */
@@ -182,6 +190,23 @@ describe("buildSankeyModel (shared by personal + household CashflowSankey)", () 
         leftoverMinor: "0",
       }),
     ).toBeNull();
+  });
+
+  it("sizes left and right pads so long settlement labels stay inside the SVG", () => {
+    const left = "Settlements received — Flat";
+    const right = "Settlements paid — House";
+    const pads = sideLabelPads({ left: [left], right: [right] });
+    expect(pads.left).toBeGreaterThan(LABEL_PAD);
+    expect(pads.right).toBeGreaterThan(LABEL_PAD);
+    expect(pads.left).toBeGreaterThanOrEqual(
+      estimateLabelWidth(left) + LABEL_GAP + LABEL_EDGE,
+    );
+    expect(pads.right).toBeGreaterThanOrEqual(
+      estimateLabelWidth(right) + LABEL_GAP + LABEL_EDGE,
+    );
+    const width = svgWidthForPads(pads);
+    expect(width).toBe(pads.left + innerSankeyWidth() + pads.right);
+    expect(width).toBeGreaterThan(CHART_WIDTH);
   });
 
   it("places settlement received on the left and settlement paid on the right", () => {

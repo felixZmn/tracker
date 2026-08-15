@@ -26,7 +26,7 @@ A signed-in user opens their personal cashflow overview for a month in which hou
 
 **Why this priority**: Settlement already posts to the personal ledger and changes account balances, but the monthly overview currently hides it. Users cannot judge the month’s cashflow story—including reimbursements they received or amounts they still sent to housemates—from the diagram they use as the home view.
 
-**Independent Test**: For a month with known personal incomes/expenses plus settlement inflow from household A and settlement outflow to household B of known amounts, open the personal Sankey; confirm a received node labeled for A and a paid node labeled for B with those exact amounts, and that a month with no settlement entries looks as it does today.
+**Independent Test**: For a month with known personal incomes/expenses plus settlement inflow from household A and settlement outflow to household B of known amounts, open the personal Sankey; confirm a received node labeled for A and a paid node labeled for B with those exact amounts, both labels fully visible (not cut off), and that a month with no settlement entries looks as it does today.
 
 **Acceptance Scenarios**:
 
@@ -39,6 +39,7 @@ A signed-in user opens their personal cashflow overview for a month in which hou
 7. **Given** a month whose only money movement is settlement (no ordinary income or expense), **When** viewing the personal Sankey, **Then** the diagram still renders with the settlement node(s) rather than an empty state.
 8. **Given** a household month whose settlement is marked stale but the user’s settlement rows are not voided, **When** viewing the personal Sankey, **Then** those settlement amounts still appear and still affect leftover/shortfall, matching the personal ledger.
 9. **Given** the user paid a 100 household expense (their ledger shows the full 100) and later receives 50 as settlement, **When** viewing personal money visualizations for that month, **Then** the 100 expense remains and 50 settlement income is added (leftover/shortfall uses both); the grocery is not rewritten to 50.
+10. **Given** a settlement node whose label includes a household name (received on the left and/or paid on the right), **When** viewing the personal Sankey, **Then** the **entire** label is visible on that side — not cut off by the chart edge — even when the household name is long; ordinary category labels on both sides remain fully visible as well.
 
 ---
 
@@ -90,6 +91,7 @@ Wherever the personal dashboard shows income, expense, leftover, or cashflow for
 - Empty month with no incomes, expenses, or settlements still shows the existing empty state.
 - Personal account balances already include settlement inflows/outflows; this feature does not change balance rules.
 - A household expense the user paid continues to appear at its **full paid amount** on personal charts. Settlement received or paid is **added**; it MUST NOT replace, reduce, or hide that payment.
+- Long household names on settlement nodes (and long ordinary category names) MUST still show in full on the left and the right; the chart may grow or scroll horizontally, but MUST NOT clip or truncate those labels.
 
 ## Requirements *(mandatory)*
 
@@ -108,6 +110,7 @@ Wherever the personal dashboard shows income, expense, leftover, or cashflow for
 - **FR-011**: Every personal visualization of monthly income, expense, leftover, or cashflow MUST treat non-voided settlement received as personal income and non-voided settlement paid as personal expense (a real money move from person to person). The concrete surfaces in this feature are the personal Sankey and leftover figure (FR-001–FR-007) and the personal two-bar trends (FR-012).
 - **FR-012**: Personal multi-month income vs expense bars MUST remain two bars per month (income total and expense total). Settlement received MUST be included in that month’s income total and settlement paid in that month’s expense total. The chart MUST NOT add extra bars or stacked segments per household.
 - **FR-013**: Personal visualizations MUST keep ordinary incomes and expenses (including the full amount of a household payment the user made) unchanged. Settlement received and paid MUST be **additional** income and expense; they MUST NOT replace a household payment with only the user’s split share.
+- **FR-014**: Personal Sankey node labels on **both** the left and the right MUST remain fully visible (same standing rule as the dashboard Sankey: no clipping or truncation at either edge). This includes settlement labels that name the household. When those labels are longer than the usual side space, the chart MUST add side space or grow horizontally so the full text still fits. Horizontal scrolling is allowed; shortening the label to fit a fixed width is not.
 
 ### Security Requirements
 
@@ -142,6 +145,7 @@ Wherever the personal dashboard shows income, expense, leftover, or cashflow for
 - **SC-006**: Household cashflow and household bar overviews in acceptance checks remain free of personal settlement ledger nodes.
 - **SC-007**: In 100% of fixtures, personal leftover/shortfall shown with the Sankey equals personal income total − personal expense total after settlements are included (CR-004).
 - **SC-008**: In 100% of fixtures where the user paid a household expense and later received a settlement reimbursement, the personal overview still shows the full payment plus the settlement income (not the split share alone).
+- **SC-009**: In UI review of months with settlement labels or other long node names, 100% of left-side and right-side Sankey labels are fully readable (the entire string is visible; no clipping at either edge).
 
 ## Assumptions
 
@@ -153,5 +157,5 @@ Wherever the personal dashboard shows income, expense, leftover, or cashflow for
 - Direction (received vs paid) follows the existing personal-ledger meaning: the user is the recipient or the payer of that pairwise settlement entry.
 - Re-settle that voids prior settlement entries removes them from the overview automatically because only non-voided entries count. Stale status alone does not hide them.
 - No new user-facing setting is required; inclusion is always on for personal money visualizations.
-- Label wording may be localized later; v1 uses clear English that names the household and the direction (received vs paid).
+- Label wording may be localized later; v1 uses clear English that names the household and the direction (received vs paid). Those full labels MUST remain unclipped (FR-014); naming the household does not relax the dashboard Sankey’s left/right readability rule.
 - Existing shortfall-left / leftover-right rules from the Sankey shortfall feature still apply, with totals expanded as in CR-004.

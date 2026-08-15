@@ -48,6 +48,8 @@ Settlement node labels (canonical):
 - Received: `Settlements received — {householdName}` (or `Settlements received` if no name)
 - Paid: `Settlements paid — {householdName}` (or `Settlements paid` if no name)
 
+These strings can be long. The personal Sankey MUST keep the **full** label visible on the corresponding side (left for received, right for paid); other side labels MUST also remain unclipped (spec FR-014).
+
 Transfers (`type=transfer`) remain excluded.
 
 ## Derived view: Personal Trend Month

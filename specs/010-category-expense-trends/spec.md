@@ -23,7 +23,7 @@ A signed-in user opens the personal dashboard and sees a third cashflow diagram:
 
 **Why this priority**: This is the new user-facing capability. Without it, the only category view is the Sankey’s single selected month.
 
-**Independent Test**: Seed known expenses in two categories across several months; open the personal dashboard; confirm the new chart is present; select each category and verify monthly bars match independent sums for that category.
+**Independent Test**: Seed known expenses in two categories across several months; open the personal dashboard; confirm the new chart is present; select each category and verify monthly bars match independent sums for that category; confirm horizontal money guides on this chart’s scale with no full-height caption and no vertical month lines.
 
 **Acceptance Scenarios**:
 
@@ -35,6 +35,7 @@ A signed-in user opens the personal dashboard and sees a third cashflow diagram:
 6. **Given** a month in the window with no expenses in the selected category, **When** viewing the chart, **Then** that month shows zero (not an error and not a missing month).
 7. **Given** a selected category whose largest month in the window is much smaller than that window’s income or expense totals, **When** viewing the chart, **Then** the tallest bar still uses the full chart height for that category’s peak (it is not scaled against the income vs expenses chart).
 8. **Given** the user switches to another category with a different peak, **When** the chart updates, **Then** bar heights rescale to the newly selected category’s peak in the window.
+9. **Given** a non-empty expenses-by-category window, **When** viewing the chart, **Then** faint horizontal money guides cross the plot at round amounts below the tallest bar of the **selected category**, each labeled once with that amount; the peak / full-height amount is not stated as a label or legend, and there are no vertical lines between months.
 
 ---
 
@@ -90,6 +91,7 @@ On both the personal dashboard and the household dashboard, the cashflow diagram
 - Many expense categories in the selector remain usable (scrollable or otherwise fully choosable list).
 - A category whose monthly totals are much smaller than income or total expenses still uses its own peak for bar height (not the other chart’s scale).
 - Switching category rescales bars to the new category’s peak; the income vs expenses chart’s bar heights do not change.
+- A selected category whose peak is too small for a round intermediate amount: money guides MAY be omitted; the chart MUST still not invent a full-height caption or vertical month lines.
 
 ## Requirements *(mandatory)*
 
@@ -108,6 +110,7 @@ On both the personal dashboard and the household dashboard, the cashflow diagram
 - **FR-011**: Personal settlement received and paid amounts MUST NOT be included in expenses-by-category bars or in the category selector (they stay on the personal Sankey and personal income vs expenses totals as already specified).
 - **FR-012**: Ordinary household payments the user made MUST appear in the personal category chart at their full paid amount and category, consistent with the personal Sankey (settlement is not used to rewrite the payment to a split share).
 - **FR-013**: A month with no spend in the selected category MUST show zero for that month. A window with no expenses in any category MUST show an empty state without a broken diagram.
+- **FR-014**: The expenses-by-category diagram MUST use the same money-guide rule as the income vs expenses chart (dashboard FR-027): faint **horizontal** guides at round amounts below this diagram’s tallest bar (the selected category’s peak), each labeled once with that amount. It MUST NOT state the full-height amount as a label or legend caption, and MUST NOT draw vertical lines between months. Guide amounts follow this diagram’s independent scale, not the income vs expenses peak.
 
 ### Security Requirements
 
@@ -142,11 +145,12 @@ On both the personal dashboard and the household dashboard, the cashflow diagram
 - **SC-005**: Users can switch category and read the new month bars in under 10 seconds in manual review (selector is visible and the chart updates without a full-page scavenger hunt).
 - **SC-006**: In 100% of acceptance checks, another user cannot read this user’s personal category totals, and a non-member cannot read a household’s category totals.
 - **SC-007**: In 100% of fixtures with two months at a 2:1 selected-category ratio, the taller bar is twice the shorter (within display rounding), including when both amounts are far below that window’s income and expense totals.
+- **SC-008**: In UI review of non-empty category windows, 100% of expenses-by-category charts (personal and household) show horizontal money guides with amount labels on this chart’s scale, do not caption the full-height amount, and do not draw vertical month lines.
 
 ## Assumptions
 
 - The bar-chart window stays **6 UTC months ending at the page-selected month**, matching the existing income vs expenses diagram.
-- The new diagram is a **single series** (one bar per month for the selected category), visually comparable to the income vs expenses chart but not a second income series. Its bar heights use an **independent scale** (selected category’s peak in the window), not a shared scale with income vs expenses.
+- The new diagram is a **single series** (one bar per month for the selected category), visually comparable to the income vs expenses chart but not a second income series. Its bar heights use an **independent scale** (selected category’s peak in the window), not a shared scale with income vs expenses. Money guides follow that independent scale and the same no-full-height-caption / no-vertical-month-lines rule as the income vs expenses chart (FR-014).
 - Only **one category** is selected at a time (no multi-select and no stacked “all categories” view in this feature).
 - Category selection is **not persisted** across visits; each load uses FR-005. It is kept for the current visit when the user only changes month (FR-006).
 - UTC calendar months remain the period boundary.

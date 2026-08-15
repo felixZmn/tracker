@@ -27,7 +27,7 @@ Sign in via OIDC only.
 1. Seed a UTC month with ≥2 income categories and ≥2 expense categories.
 2. Open personal dashboard for that month.
 3. Confirm left = incomes, middle = combined income cashflow, right = expense categories + leftover/shortfall.
-4. Confirm no label clipping at chart edges; empty month shows empty state (no broken diagram).
+4. Confirm no label clipping at the left or right chart edges, including long category names; empty month shows empty state (no broken diagram).
 
 ### 2. Household badge on personal history
 
@@ -48,6 +48,7 @@ Sign in via OIDC only.
 
 1. Seed three UTC months with known income/expense totals.
 2. `GET /api/v1/dashboard/trends?endMonth=YYYY-MM&months=6` → each month pair matches independent sums; missing side is `0`.
+3. Open the personal (and household) dashboard: the bar chart has faint horizontal money guides with amount labels; there is no “full height” caption and no vertical lines between months (FR-027 / SC-011).
 
 ### 5. Household dashboard + who-owes-whom
 

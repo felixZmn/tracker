@@ -29,6 +29,7 @@
 **Alternatives considered**:
 - Per-counterparty labels: rejected by clarify (who-owes-whom stays the person breakdown).
 - Stacked bar segments: rejected by clarify.
+- Truncating or ellipsizing long household names to a fixed Sankey inset: rejected — FR-014 / dashboard FR-003 require the full label visible on both sides; grow side space or chart width instead.
 
 ## Decision: Additive to ordinary household payments
 

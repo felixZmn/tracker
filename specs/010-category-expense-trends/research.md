@@ -32,13 +32,14 @@
 
 ## Decision: Independent CSS scale; money stays bigint/strings
 
-**Decision**: Bar **values** are integer minor units (string on the wire). Height uses `value / max(selected series)` as a 0–1 ratio for CSS only — same pattern as `IncomeExpenseBars`. Max is the selected category’s peak in the window, recomputed on category change. Do not use income/expense totals as max.
+**Decision**: Bar **values** are integer minor units (string on the wire). Height uses `value / max(selected series)` as a 0–1 ratio for CSS only — same pattern as `IncomeExpenseBars`. Max is the selected category’s peak in the window, recomputed on category change. Do not use income/expense totals as max. Horizontal money guides use this chart’s peak (round amounts below it, labeled once); do not caption full height and do not draw vertical month lines (FR-014 / dashboard FR-027).
 
 **Rationale**: Clarification A (independent scale). Constitution forbids float **money**; a display ratio is already used on the income vs expenses chart.
 
 **Alternatives considered**:
 - Shared Y-axis with income vs expenses: rejected by clarify.
 - Scale to total expenses: rejected by clarify.
+- Full-height caption (or repeating the peak as a top label) and vertical month lines: rejected — FR-014 is horizontal amount guides only.
 
 ## Decision: Default category on the server; persist selection only in component state
 

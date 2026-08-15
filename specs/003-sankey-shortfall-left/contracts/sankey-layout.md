@@ -35,3 +35,5 @@ HTTP OpenAPI for cashflow overview is **unchanged** from feature 002. This contr
 ## UI consumer rules
 
 `CashflowSankey` MUST place labels for `side === "left"` end-anchored to the left of the node rect (including shortfall), and `side === "right"` start-anchored to the right of the node rect.
+
+Left and right side insets MUST be large enough for the longest label on that side (including the gap from the node and a small edge margin) so every label stays entirely inside the SVG. The SVG width MAY exceed the default chart width when labels are long. Labels MUST NOT be clipped or truncated at either edge (dashboard FR-003; settlements FR-014).

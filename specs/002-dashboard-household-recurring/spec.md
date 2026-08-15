@@ -38,7 +38,8 @@ A signed-in user opens the personal dashboard and sees a Sankey where **individu
 1. **Given** a month with two incomes and expenses in two categories, **When** the user views the personal Sankey, **Then** left nodes show each income source (or income category totals), the middle shows combined income cashflow, and the right shows expense category totals plus leftover or shortfall.
 2. **Given** expenses exceeding incomes, **When** viewing the Sankey, **Then** the shortfall is shown clearly on the right without implying expenses were sources on the left.
 3. **Given** any non-empty month overview, **When** the Sankey renders, **Then** no node labels are cut off by the left or right chart boundaries.
-4. **Given** an empty month, **When** viewing the dashboard, **Then** an empty state is shown without a broken diagram.
+4. **Given** a month whose income or expense labels are long (longer than the usual side space), **When** the Sankey renders, **Then** the **full** text of every left-side and right-side label is visible — not cut off, ellipsized, or hidden by either edge. The chart may grow or scroll horizontally to make room.
+5. **Given** an empty month, **When** viewing the dashboard, **Then** an empty state is shown without a broken diagram.
 
 ---
 
@@ -85,13 +86,14 @@ The personal dashboard includes a second chart: for several consecutive months, 
 
 **Why this priority**: Trend visibility is a core “first look” need after the Sankey is corrected.
 
-**Independent Test**: Seed three months with known totals; verify each month shows two bars with exact income and expense totals matching source transactions.
+**Independent Test**: Seed three months with known totals; verify each month shows two bars with exact income and expense totals matching source transactions, and that horizontal money guides with amount labels are visible (no full-height caption, no vertical month lines).
 
 **Acceptance Scenarios**:
 
 1. **Given** at least three months of data, **When** the user views the bar chart, **Then** each displayed month shows one income bar and one expense bar.
 2. **Given** known fixtures, **When** comparing bars to independent sums, **Then** bar heights/values match exact month totals.
 3. **Given** a month with only incomes or only expenses, **When** viewing the chart, **Then** the missing side shows zero (not an error).
+4. **Given** a non-empty trend window, **When** viewing the bar chart, **Then** faint horizontal money guides cross the plot at round amounts below the tallest bar, each labeled once with that amount; the peak / full-height amount is not stated as a label or legend, and there are no vertical lines between months.
 
 ---
 
@@ -155,10 +157,11 @@ Users define recurring transaction templates (personal or household). When a dat
 
 ### Edge Cases
 
-- Sankey with many income or expense categories (labels must remain readable; overflow may wrap or use a scrollable/padded chart area).
+- Sankey with many or **long** income or expense labels (long category names, later settlement labels that include a household name, and similar): labels on **both** the left and the right MUST remain fully readable. The chart MAY grow horizontally or scroll; it MUST NOT clip, wrap off-canvas, or truncate labels to fit a fixed width.
 - Month with incomes but no expenses (leftover equals all income).
 - Month with expenses but no incomes (shortfall shown; left side empty/zero incomes).
 - Bar chart when some months in the window have no data.
+- Income vs expenses bars whose peak is too small for a round intermediate amount: money guides MAY be omitted; the chart MUST still not invent a full-height caption or vertical month lines.
 - Invite email delivery failure (invite still recorded; user sees a clear retry/error state without leaking secrets).
 - Invite accepted after the invitee later obtains an OIDC login for that email.
 - Who-owes-whom when all members’ nets are zero.
@@ -183,9 +186,10 @@ Users define recurring transaction templates (personal or household). When a dat
 
 - **FR-001**: Personal Sankey MUST place income sources on the left, a combined cashflow node in the middle fed only by those incomes, and expense category totals (plus leftover or shortfall) on the right.
 - **FR-002**: Personal Sankey totals MUST remain mathematically exact (leftover = income total − expense total) under the existing minor-unit rules.
-- **FR-003**: Sankey node labels MUST be fully visible within the chart area (adequate padding / layout so labels are not clipped by container edges).
+- **FR-003**: Sankey node labels on **both** the left and the right MUST be fully visible. The entire label text MUST be shown (not cut off, shortened with an ellipsis, or hidden by the chart’s left or right edges). When a label is longer than the usual side space, the chart MUST add side space or grow horizontally so the full text still fits. Horizontal scrolling of the chart area is allowed; clipping or truncating labels is not.
 - **FR-004**: Personal transaction history MUST visually indicate household/shared transactions (icon and/or badge acceptable).
 - **FR-005**: Personal dashboard MUST include a multi-month bar chart with two bars per month (income total and expense total) for a fixed recent window (default: last 6 UTC months including the current month).
+- **FR-027**: The income vs expenses bar chart (personal and household) MUST show faint **horizontal** money guides at round amounts below the tallest bar so a viewer can judge height without hovering. Each guide MUST be labeled once with that amount. The chart MUST NOT state the full-height (peak) amount as a label or legend caption, and MUST NOT draw vertical lines between months.
 - **FR-006**: System MUST provide a household dashboard for each household the user belongs to, with the same overview chart types as personal (Sankey + multi-month bars) scoped to household activity.
 - **FR-007**: Household dashboard MUST show who-owes-whom for the selected UTC month as a live calculation from current household transactions and effective splits, including the current running month before formal settlement.
 - **FR-008**: Household dashboard MUST indicate whether the selected month has an active settlement, a stale settlement, or live-only preview.
@@ -241,9 +245,10 @@ Users define recurring transaction templates (personal or household). When a dat
 ### Measurable Outcomes
 
 - **SC-001**: In fixture reviews, 100% of personal Sankey months show incomes on the left and expense categories on the right with leftover matching independent arithmetic.
-- **SC-002**: In UI review of non-empty months, 100% of Sankey labels are fully readable (no clipping at left/right edges).
+- **SC-002**: In UI review of non-empty months, 100% of Sankey labels on the left and on the right are fully readable (no clipping or truncation at either edge), including months whose labels are longer than the usual side space.
 - **SC-003**: 100% of household-tagged personal transactions show a shared indicator in the personal history list in acceptance tests.
 - **SC-004**: For a 6-month fixture set, 100% of bar-chart month pairs match independent income/expense sums.
+- **SC-011**: In UI review of non-empty trend windows, 100% of income vs expense bar charts (personal and household) show horizontal money guides with amount labels, do not caption the full-height amount, and do not draw vertical month lines.
 - **SC-005**: For sample household months, live who-owes-whom matches hand calculation in 100% of tested cases; household net sums to zero.
 - **SC-006**: Inviting a new email creates a pending invite and triggers an email send attempt in 100% of acceptance runs; expired links fail in 100% of expiry tests.
 - **SC-007**: Recurring definitions generate exactly one transaction per due occurrence in 100% of generation tests (no duplicates on rerun).
@@ -255,7 +260,9 @@ Users define recurring transaction templates (personal or household). When a dat
 
 - UTC calendar months remain the period boundary for dashboards, bars, who-owes-whom, and recurring monthly rules.
 - Personal Sankey “income sources” default to aggregating by income **category** (clear, consistent with expense-by-category on the right). If a month has uncategorized incomes, they appear under a single “Uncategorized” income node.
+- Sankey label readability (FR-003 / SC-002) is a standing layout rule for every cashflow Sankey (personal and household). Later features that add longer node names (for example settlement labels that include a household name) MUST still satisfy it; they MUST NOT assume a fixed side inset is enough.
 - Multi-month bar window defaults to **6** UTC months ending at the currently selected/current month.
+- Income vs expenses bar money guides (FR-027 / SC-011) are a standing layout rule for that diagram on personal and household dashboards. Later bar charts that reuse the same visual pattern MUST keep horizontal amount guides only — not a full-height caption and not vertical month lines.
 - Household Sankey uses household-tagged transactions for the household currency; member personal incomes unrelated to the household are out of scope for the household Sankey. Household income/expense nodes aggregate by **category name** across members (name collisions merge); a month with no household incomes shows empty/zero left side and shortfall as needed.
 - Invite schema migration from 001: existing pending invites MUST receive `inviteeEmail` backfilled from the invitee user’s email; `inviteeUserId` becomes optional for new email-only invites; open pending rows without a usable email are cancelled; token hash + `expiresAt` MUST be set for any pending invite that remains usable (or those invites are cancelled and must be re-sent). Token accept (`/invites/token/...`) is the primary path for email invites; legacy accept-by-invite-id remains for invites that already have `inviteeUserId` bound.
 - Live who-owes-whom uses the same split/remainder rules as settlement preview; formal settle remains a separate explicit action.

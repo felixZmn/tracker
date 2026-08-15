@@ -35,7 +35,7 @@ Contract smoke lists 009 personal cashflow/trends semantics (see [contracts/open
 
 1. Sign in; record a household expense you paid; settle the month.
 2. Personal dashboard for that UTC month: Sankey shows the full household category expense **and** a left-side settlements-received node for that household; leftover/shortfall matches income − expense including the settlement.
-3. At a glance, the settlement node label names the household and received vs paid (SC-002).
+3. At a glance, the settlement node label names the household and received vs paid (SC-002), and the **full** label is visible on that side with no clipping on the other side either (SC-009 / FR-014).
 4. Income vs expense bars: still two bars; income includes received, expense includes paid.
 5. Open the household dashboard for the same month: Sankey/bars still show household incomes/expenses only (no personal settlement nodes).
 6. Re-settle after an edit: voided old legs disappear from the personal overview; new legs appear.

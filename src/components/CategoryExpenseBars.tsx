@@ -2,11 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { formatMoneyDisplay } from "@/src/lib/format-money";
+import { barHeightRatio } from "@/src/lib/bar-scale";
 import {
-  categoryBarHeightRatio,
   categoryBarMaxMinor,
   resolveSelectedCategory,
 } from "@/src/server/domain/category-trends";
+import {
+  BAR_PLOT_HEIGHT_CLASS,
+  BarChartPlot,
+} from "@/src/components/BarChartPlot";
 
 export type CategoryTrendMonth = {
   yearMonth: string;
@@ -81,18 +85,18 @@ export function CategoryExpenseBars({
 
       {selected ? (
         <>
-          <div className="flex items-end justify-between gap-2 sm:gap-4">
+          <BarChartPlot currency={currency} maxMinor={maxMinor}>
             {selected.months.map((month) => {
-              const ratio = categoryBarHeightRatio(BigInt(month.expenseTotalMinor), maxMinor);
+              const ratio = barHeightRatio(BigInt(month.expenseTotalMinor), maxMinor);
               return (
                 <div
                   key={month.yearMonth}
                   className="flex min-w-0 flex-1 flex-col items-center gap-2"
                 >
                   <div
-                    className="flex h-32 w-full items-end justify-center"
+                    className={`flex ${BAR_PLOT_HEIGHT_CLASS} w-full items-end justify-center`}
                     role="img"
-                    aria-label={`${monthLabel(month.yearMonth)} ${selected.label} expenses`}
+                    aria-label={`${monthLabel(month.yearMonth)} ${selected.label} ${formatMoneyDisplay(month.expenseTotalMinor, currency)}`}
                   >
                     <div
                       className="w-3 rounded-t-sm bg-danger/70 sm:w-4"
@@ -106,7 +110,7 @@ export function CategoryExpenseBars({
                 </div>
               );
             })}
-          </div>
+          </BarChartPlot>
           <div className="mt-4 flex flex-wrap gap-4 border-t border-line pt-3 text-xs text-muted">
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-2.5 w-2.5 rounded-sm bg-danger/70" />

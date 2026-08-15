@@ -12,8 +12,10 @@ import type { ApiCashflow } from "@/src/lib/api-client";
 import {
   buildSankeyModel,
   CHART_HEIGHT,
-  CHART_WIDTH,
-  LABEL_PAD,
+  innerSankeyWidth,
+  LABEL_GAP,
+  sideLabelPads,
+  svgWidthForPads,
   type SankeyNodeKind,
 } from "@/src/lib/sankey-layout";
 
@@ -94,20 +96,28 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
 
     if (links.length === 0) return null;
 
+    const pads = sideLabelPads({
+      left: model.nodes.filter((n) => n.side === "left").map((n) => n.name),
+      right: model.nodes.filter((n) => n.side === "right").map((n) => n.name),
+    });
+    const innerWidth = innerSankeyWidth();
+    const width = svgWidthForPads(pads);
+
     const layout = d3Sankey<NodeExtra, LinkExtra>()
       .nodeWidth(14)
       .nodePadding(18)
       .nodeId((node) => node.id)
       .extent([
-        [LABEL_PAD, 12],
-        [CHART_WIDTH - LABEL_PAD, CHART_HEIGHT - 12],
+        [pads.left, 12],
+        [pads.left + innerWidth, CHART_HEIGHT - 12],
       ]);
 
     try {
-      return layout({
+      const laidOut = layout({
         nodes: nodes.map((d) => ({ ...d })),
         links: links.map((d) => ({ ...d })),
       });
+      return { ...laidOut, svgWidth: width };
     } catch {
       return null;
     }
@@ -129,11 +139,12 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
 
   const path = sankeyLinkHorizontal();
   const leftoverNegative = BigInt(data.leftoverMinor) < 0n;
+  const svgWidth = graph.svgWidth;
 
   return (
     <div className="overflow-x-auto rounded-soft border border-line bg-surface/80 p-3 shadow-soft">
       <svg
-        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+        viewBox={`0 0 ${svgWidth} ${CHART_HEIGHT}`}
         className="h-auto w-full min-w-[480px]"
         role="img"
         aria-label={`Cashflow Sankey for ${data.yearMonth}`}
@@ -162,10 +173,10 @@ export function CashflowSankey({ data }: CashflowSankeyProps) {
             const y1 = node.y1 ?? 0;
             const left = isLeftNode(node.kind);
             const labelX = left
-              ? x0 - 6
+              ? x0 - LABEL_GAP
               : node.kind === "hub"
                 ? (x0 + x1) / 2
-                : x1 + 6;
+                : x1 + LABEL_GAP;
             const anchor = left ? "end" : node.kind === "hub" ? "middle" : "start";
             return (
               <g key={i}>

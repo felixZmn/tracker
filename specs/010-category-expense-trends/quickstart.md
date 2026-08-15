@@ -36,6 +36,7 @@ Complete all of the following (SC-003, SC-004, SC-005):
 - [ ] Personal dashboard top-to-bottom: month control, account balances, **Sankey**, **Income vs expenses**, **Expenses by category**, transactions. No other cashflow diagram between those three.
 - [ ] Household dashboard: same three diagrams in that order; who-owes-whom below. No personal balances or transaction list.
 - [ ] Category selector lists in-window expense categories. Changing it does **not** change the URL `?month=` or the other two diagrams. Bars rescale to that category’s peak in under 10 seconds.
+- [ ] Both bar charts: faint horizontal money guides with amount labels; no full-height caption; no vertical lines between months (SC-008; income vs expenses: dashboard FR-027).
 - [ ] Change the page month: Sankey and both bar windows follow; the previous category stays selected if it still has spend in the new window.
 
 ## References
