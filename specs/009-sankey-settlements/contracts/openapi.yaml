@@ -1,0 +1,205 @@
+openapi: 3.0.3
+info:
+  title: Tracker API — Personal cashflow settlements (009)
+  version: 0.9.0
+  description: |
+    Semantic change only. Personal cashflow and trends include settlement
+    ledger entries as income (received) and expense (paid). Response shapes
+    match 002. Household dashboard endpoints are unchanged.
+
+paths:
+  /dashboard/cashflow:
+    get:
+      summary: Personal monthly cashflow (incomes, expenses, and settlements)
+      operationId: getDashboardCashflow
+      description: |
+        UTC month personal overview for the signed-in user.
+
+        Includes non-voided income, expense, and settlement rows on the
+        user's ledger. Settlement received is income; settlement paid is
+        expense. Grouped by ordinary category or by household for
+        settlements. Ordinary household payments are not rewritten.
+
+        Transfers are excluded. Settlement.status is ignored; voidedAt is not.
+
+        incomeTotalMinor = ordinary income + settlements received.
+        expenseTotalMinor = ordinary expense + settlements paid.
+        leftoverMinor = incomeTotalMinor − expenseTotalMinor (may be negative).
+      parameters:
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashflowOverview"
+              examples:
+                groceryPlusSettlement:
+                  summary: Paid 100 grocery (household) then received 50 settlement
+                  value:
+                    yearMonth: "2026-08"
+                    currency: EUR
+                    incomeTotalMinor: "50"
+                    expenseTotalMinor: "100"
+                    leftoverMinor: "-50"
+                    incomes:
+                      - label: "Settlements received — Flat"
+                        amountMinor: "50"
+                    expenses:
+                      - label: Groceries
+                        amountMinor: "100"
+        "401":
+          description: Unauthenticated
+
+  /dashboard/trends:
+    get:
+      summary: Personal multi-month income vs expense (includes settlements)
+      operationId: getDashboardTrends
+      description: |
+        Two totals per UTC month for the signed-in user. Each month's
+        incomeTotalMinor and expenseTotalMinor MUST match personal cashflow
+        for that month (settlements included). No extra series per household.
+      parameters:
+        - name: endMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+        - name: months
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 6
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendOverview"
+        "401":
+          description: Unauthenticated
+
+  /households/{householdId}/dashboard/cashflow:
+    get:
+      summary: Household monthly cashflow (income/expense only — unchanged)
+      operationId: getHouseholdCashflow
+      description: |
+        Household-scoped incomes and expenses only. MUST NOT include
+        personal type=settlement ledger rows.
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashflowOverview"
+        "403":
+          description: Not an active household member
+
+  /households/{householdId}/dashboard/trends:
+    get:
+      summary: Household multi-month bars (income/expense only — unchanged)
+      operationId: getHouseholdTrends
+      description: Household-scoped income and expense totals only. No personal settlements.
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: endMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-[0-9]{2}$'
+      responses:
+        "200":
+          description: OK
+
+components:
+  schemas:
+    MoneyMinor:
+      type: string
+      description: Integer minor units as a decimal string (may be negative for leftoverMinor)
+    CashflowNode:
+      type: object
+      required: [label, amountMinor]
+      properties:
+        label:
+          type: string
+          description: |
+            Category name, or settlement labels
+            "Settlements received — {householdName}" /
+            "Settlements paid — {householdName}"
+        amountMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+    CashflowOverview:
+      type: object
+      required:
+        - yearMonth
+        - currency
+        - incomeTotalMinor
+        - expenseTotalMinor
+        - leftoverMinor
+        - incomes
+        - expenses
+      properties:
+        yearMonth:
+          type: string
+        currency:
+          type: string
+        incomeTotalMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+        expenseTotalMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+        leftoverMinor:
+          $ref: "#/components/schemas/MoneyMinor"
+        incomes:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashflowNode"
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashflowNode"
+    TrendOverview:
+      type: object
+      required: [currency, months]
+      properties:
+        currency:
+          type: string
+        months:
+          type: array
+          items:
+            type: object
+            required: [yearMonth, incomeTotalMinor, expenseTotalMinor]
+            properties:
+              yearMonth:
+                type: string
+              incomeTotalMinor:
+                $ref: "#/components/schemas/MoneyMinor"
+              expenseTotalMinor:
+                $ref: "#/components/schemas/MoneyMinor"
