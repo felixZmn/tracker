@@ -36,6 +36,13 @@ const CRITICAL_009 = [
   "income/expense only",
 ];
 
+const CRITICAL_010 = [
+  "/dashboard/category-trends",
+  "/households/{householdId}/dashboard/category-trends",
+  "defaultCategoryLabel",
+  "Uncategorized",
+];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -83,6 +90,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_009) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 010 category-trends paths and fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/010-category-expense-trends/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_010) {
       expect(yaml).toContain(path);
     }
   });

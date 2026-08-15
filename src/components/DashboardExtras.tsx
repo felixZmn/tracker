@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccountBalanceList } from "@/src/components/AccountBalanceList";
-import { IncomeExpenseBars } from "@/src/components/IncomeExpenseBars";
 import { TransferDialog } from "@/src/components/TransferDialog";
 import { apiFetch } from "@/src/lib/api-client";
 
@@ -22,34 +21,18 @@ type BalancesResponse = {
   }[];
 };
 
-type TrendsResponse = {
-  currency: string;
-  months: {
-    yearMonth: string;
-    incomeTotalMinor: string;
-    expenseTotalMinor: string;
-  }[];
-};
-
 export function DashboardExtras({ yearMonth }: DashboardExtrasProps) {
   const router = useRouter();
   const [transferOpen, setTransferOpen] = useState(false);
   const [balances, setBalances] = useState<BalancesResponse | null>(null);
-  const [trends, setTrends] = useState<TrendsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
       try {
         await apiFetch("/api/v1/recurring/run-due", { method: "POST" }).catch(() => {});
-        const [balRes, trendRes] = await Promise.all([
-          apiFetch<BalancesResponse>("/api/v1/dashboard/balances"),
-          apiFetch<TrendsResponse>(
-            `/api/v1/dashboard/trends?endMonth=${encodeURIComponent(yearMonth)}&months=6`,
-          ),
-        ]);
+        const balRes = await apiFetch<BalancesResponse>("/api/v1/dashboard/balances");
         setBalances(balRes);
-        setTrends(trendRes);
         router.refresh();
       } catch (err) {
         setLoadError(err instanceof Error ? err.message : "Could not load dashboard data");
@@ -86,17 +69,6 @@ export function DashboardExtras({ yearMonth }: DashboardExtrasProps) {
           />
         ) : (
           <p className="text-sm text-muted">Loading balances…</p>
-        )}
-      </section>
-
-      <section className="mb-10">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-lg text-ink">
-          Income vs expenses
-        </h2>
-        {trends ? (
-          <IncomeExpenseBars currency={trends.currency} months={trends.months} />
-        ) : (
-          <p className="text-sm text-muted">Loading trends…</p>
         )}
       </section>
 
