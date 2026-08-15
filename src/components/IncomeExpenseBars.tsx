@@ -1,4 +1,9 @@
 import { formatMoneyDisplay } from "@/src/lib/format-money";
+import { barHeightRatio, maxMinorFromStrings } from "@/src/lib/bar-scale";
+import {
+  BAR_PLOT_HEIGHT_CLASS,
+  BarChartPlot,
+} from "@/src/components/BarChartPlot";
 
 export type TrendMonth = {
   yearMonth: string;
@@ -19,12 +24,6 @@ function monthLabel(yearMonth: string): string {
   });
 }
 
-function barHeightRatio(valueMinor: string, maxMinor: number): number {
-  const n = Number(valueMinor);
-  if (!Number.isFinite(n) || n <= 0 || maxMinor <= 0) return 0;
-  return Math.min(1, n / maxMinor);
-}
-
 export function IncomeExpenseBars({ currency, months }: IncomeExpenseBarsProps) {
   if (months.length === 0) {
     return (
@@ -32,31 +31,25 @@ export function IncomeExpenseBars({ currency, months }: IncomeExpenseBarsProps) 
     );
   }
 
-  const maxMinor = months.reduce((max, month) => {
-    const income = Number(month.incomeTotalMinor);
-    const expense = Number(month.expenseTotalMinor);
-    const peak = Math.max(
-      Number.isFinite(income) ? income : 0,
-      Number.isFinite(expense) ? expense : 0,
-    );
-    return Math.max(max, peak);
-  }, 0);
+  const maxMinor = maxMinorFromStrings(
+    months.flatMap((month) => [month.incomeTotalMinor, month.expenseTotalMinor]),
+  );
 
   return (
     <div className="rounded-soft border border-line bg-surface/80 p-4 shadow-soft sm:p-5">
-      <div className="flex items-end justify-between gap-2 sm:gap-4">
+      <BarChartPlot currency={currency} maxMinor={maxMinor}>
         {months.map((month) => {
-          const incomeRatio = barHeightRatio(month.incomeTotalMinor, maxMinor);
-          const expenseRatio = barHeightRatio(month.expenseTotalMinor, maxMinor);
+          const incomeRatio = barHeightRatio(BigInt(month.incomeTotalMinor), maxMinor);
+          const expenseRatio = barHeightRatio(BigInt(month.expenseTotalMinor), maxMinor);
           return (
             <div
               key={month.yearMonth}
               className="flex min-w-0 flex-1 flex-col items-center gap-2"
             >
               <div
-                className="flex h-32 w-full items-end justify-center gap-1 sm:gap-1.5"
+                className={`flex ${BAR_PLOT_HEIGHT_CLASS} w-full items-end justify-center gap-1 sm:gap-1.5`}
                 role="img"
-                aria-label={`${monthLabel(month.yearMonth)} income and expenses`}
+                aria-label={`${monthLabel(month.yearMonth)} income ${formatMoneyDisplay(month.incomeTotalMinor, currency)}, expenses ${formatMoneyDisplay(month.expenseTotalMinor, currency)}`}
               >
                 <div
                   className="w-3 rounded-t-sm bg-accent/80 sm:w-4"
@@ -75,7 +68,7 @@ export function IncomeExpenseBars({ currency, months }: IncomeExpenseBarsProps) 
             </div>
           );
         })}
-      </div>
+      </BarChartPlot>
       <div className="mt-4 flex flex-wrap gap-4 border-t border-line pt-3 text-xs text-muted">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 rounded-sm bg-accent/80" />

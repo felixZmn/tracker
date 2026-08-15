@@ -95,7 +95,85 @@ export async function createHousehold(
   });
 }
 
-export type ShareBpsInput = { userId: string; shareBps: number };
+export type ShareBpsInput = { userId: string; shareBps: number; label?: string };
+
+export function householdMemberLabel(user: {
+  displayName?: string | null;
+  email?: string | null;
+} | null | undefined): string {
+  const name = user?.displayName?.trim();
+  if (name) return name;
+  const email = user?.email?.trim();
+  if (email) return email;
+  return "Member";
+}
+
+export type HouseholdRosterMember = {
+  userId: string;
+  displayName: string | null;
+  email: string | null;
+  label: string;
+  shareBps: number;
+};
+
+export type HouseholdRosterPendingInvite = {
+  id: string;
+  inviteeEmail: string;
+  expiresAt: Date | null;
+};
+
+export type HouseholdRoster = {
+  items: HouseholdRosterMember[];
+  pendingInvites: HouseholdRosterPendingInvite[];
+};
+
+export async function listHouseholdRoster(
+  userId: string,
+  householdId: string,
+): Promise<HouseholdRoster> {
+  await getHouseholdForMember(userId, householdId);
+
+  const [memberships, currentVersion, pendingInvites] = await Promise.all([
+    prisma.householdMembership.findMany({
+      where: { householdId, status: "active" },
+      include: {
+        user: { select: { id: true, displayName: true, email: true } },
+      },
+      orderBy: { joinedAt: "asc" },
+    }),
+    prisma.splitRatioVersion.findFirst({
+      where: { householdId, effectiveTo: null },
+      include: { shares: true },
+    }),
+    prisma.householdInvite.findMany({
+      where: {
+        householdId,
+        status: "pending",
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+
+  const shareByUser = new Map(
+    (currentVersion?.shares ?? []).map((s) => [s.userId, s.shareBps]),
+  );
+
+  return {
+    items: memberships.map((m) => ({
+      userId: m.userId,
+      displayName: m.user.displayName,
+      email: m.user.email,
+      label: householdMemberLabel(m.user),
+      shareBps: shareByUser.get(m.userId) ?? 0,
+    })),
+    pendingInvites: pendingInvites.map((p) => ({
+      id: p.id,
+      inviteeEmail: p.inviteeEmail,
+      expiresAt: p.expiresAt,
+    })),
+  };
+}
 
 export function assertShareBpsTotal(shares: ShareBpsInput[]) {
   const sum = shares.reduce((a, s) => a + s.shareBps, 0);
@@ -181,12 +259,24 @@ export async function listSplitRatioVersions(userId: string, householdId: string
     include: { shares: true },
     orderBy: { effectiveFrom: "desc" },
   });
+  const userIds = [...new Set(versions.flatMap((v) => v.shares.map((s) => s.userId)))];
+  const users = userIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, displayName: true, email: true },
+      })
+    : [];
+  const userById = new Map(users.map((u) => [u.id, u]));
   return versions.map((v) => ({
     id: v.id,
     householdId: v.householdId,
     effectiveFrom: v.effectiveFrom,
     effectiveTo: v.effectiveTo,
-    shares: v.shares.map((s) => ({ userId: s.userId, shareBps: s.shareBps })),
+    shares: v.shares.map((s) => ({
+      userId: s.userId,
+      shareBps: s.shareBps,
+      label: householdMemberLabel(userById.get(s.userId)),
+    })),
   }));
 }
 

@@ -303,18 +303,13 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
                   return;
                 }
                 try {
-                  const hist = await apiFetch<{
-                    items: {
-                      shares: { userId: string; shareBps: number }[];
-                      effectiveTo: string | null;
-                    }[];
-                  }>(`/api/v1/households/${id}/split-ratios`);
-                  const current =
-                    hist.items.find((v) => v.effectiveTo === null) ?? hist.items[0];
-                  const shares = (current?.shares ?? []).map((s) => ({
+                  const roster = await apiFetch<{
+                    items: { userId: string; label: string; shareBps: number }[];
+                  }>(`/api/v1/households/${id}/members`);
+                  const shares = roster.items.map((s) => ({
                     userId: s.userId,
                     shareBps: s.shareBps,
-                    label: s.userId === meId ? "You" : s.userId.slice(0, 8),
+                    label: s.userId === meId ? "You" : s.label,
                   }));
                   setOverrideShares(shares);
                   setMembers(shares.map((s) => ({ userId: s.userId, label: s.label })));

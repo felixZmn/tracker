@@ -75,6 +75,39 @@ export type CurrencyCode = z.infer<typeof CurrencyCodeSchema>;
 export type TransferCreate = z.infer<typeof TransferCreateSchema>;
 export type CsvImportReportDto = z.infer<typeof CsvImportReportSchema>;
 
+export const SplitShareInputSchema = z.object({
+  userId: z.string().min(1),
+  shareBps: z.number().int().min(0).max(10000),
+  label: z.string().optional(),
+});
+
+export const MemberExitRequestSchema = z.object({
+  shares: z.array(SplitShareInputSchema).optional(),
+});
+
+export const HouseholdMemberSchema = z.object({
+  userId: z.string().min(1),
+  displayName: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  label: z.string().min(1),
+  shareBps: z.number().int().min(0).max(10000),
+});
+
+export const PendingHouseholdInviteSchema = z.object({
+  id: z.string().min(1),
+  inviteeEmail: z.string().email(),
+  expiresAt: z.string().datetime().nullable().optional(),
+});
+
+export const HouseholdRosterSchema = z.object({
+  items: z.array(HouseholdMemberSchema),
+  pendingInvites: z.array(PendingHouseholdInviteSchema),
+});
+
+export type SplitShareInputDto = z.infer<typeof SplitShareInputSchema>;
+export type MemberExitRequest = z.infer<typeof MemberExitRequestSchema>;
+export type HouseholdRosterDto = z.infer<typeof HouseholdRosterSchema>;
+
 /** Optional designated owner for proxy create (defaults to session user). */
 export const OwnerUserIdSchema = z.string().min(1);
 

@@ -2,7 +2,7 @@
 # Packaging-only image: expects a prebuilt dist/ from scripts/prepare-image-dist.sh
 # (CI/release build the app outside Docker and pass dist/ as the build context input).
 
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 
 RUN apt-get update -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates \

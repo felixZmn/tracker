@@ -7,10 +7,11 @@ import { listAccounts } from "@/src/server/services/account-service";
 import { listCategories } from "@/src/server/services/category-service";
 import { serializeTransaction } from "@/src/server/api/serialize";
 import { MonthSwitcher } from "@/src/components/MonthSwitcher";
+import { DashboardExtras } from "@/src/components/DashboardExtras";
 import { CashflowSankey } from "@/src/components/CashflowSankey";
+import { DashboardTrendCharts } from "@/src/components/DashboardTrendCharts";
 import { TransactionList } from "@/src/components/TransactionList";
 import { SetupBanner } from "@/src/components/SetupBanner";
-import { DashboardExtras } from "@/src/components/DashboardExtras";
 
 type SearchParams = Promise<{ month?: string }>;
 
@@ -53,6 +54,8 @@ export default async function DashboardPage({
       <section className="mb-10">
         <CashflowSankey data={cashflow} />
       </section>
+
+      <DashboardTrendCharts yearMonth={yearMonth} />
 
       <section>
         <h2 className="mb-3 font-[family-name:var(--font-display)] text-lg text-ink">

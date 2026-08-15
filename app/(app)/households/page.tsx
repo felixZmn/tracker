@@ -9,7 +9,7 @@ export default function HouseholdsPage() {
           Households
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Shared pools with historized split ratios and month-end settlement.
+          Share expenses with others and settle up at the end of each month.
         </p>
       </header>
       <PendingInvites />

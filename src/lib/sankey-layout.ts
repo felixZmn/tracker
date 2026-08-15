@@ -5,10 +5,15 @@
 
 export const CHART_WIDTH = 720;
 export const CHART_HEIGHT = 320;
+/** Minimum inset for the node band when labels are short. */
 export const LABEL_PAD = 80;
+/** Gap between a node rect and its label (must match CashflowSankey). */
+export const LABEL_GAP = 10;
+/** Extra pixels between the label’s outer edge and the SVG viewBox. */
+export const LABEL_EDGE = 8;
 
-/** Estimated pixels per character for label width bounds (SC-002). */
-export const LABEL_CHAR_WIDTH = 6.5;
+/** Estimated pixels per character for 11px labels (SC-002). */
+export const LABEL_CHAR_WIDTH = 7.5;
 
 export type SankeyNodeKind = "income" | "hub" | "expense" | "leftover" | "shortfall";
 
@@ -173,6 +178,29 @@ export function buildSankeyModel(data: SankeyCashflowInput): SankeyModel | null 
 
 export function estimateLabelWidth(name: string): number {
   return name.length * LABEL_CHAR_WIDTH;
+}
+
+/** Horizontal insets so left/right labels fit beside the node band. */
+export function sideLabelPads(labels: { left: string[]; right: string[] }): {
+  left: number;
+  right: number;
+} {
+  const needed = (names: string[]) => {
+    const widest = names.reduce(
+      (max, name) => Math.max(max, estimateLabelWidth(name)),
+      0,
+    );
+    return Math.max(LABEL_PAD, widest + LABEL_GAP + LABEL_EDGE);
+  };
+  return { left: needed(labels.left), right: needed(labels.right) };
+}
+
+export function innerSankeyWidth(): number {
+  return CHART_WIDTH - 2 * LABEL_PAD;
+}
+
+export function svgWidthForPads(pads: { left: number; right: number }): number {
+  return pads.left + innerSankeyWidth() + pads.right;
 }
 
 /** Compute horizontal label span from anchor and estimated text width. */

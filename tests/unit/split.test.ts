@@ -3,6 +3,7 @@ import {
   SHARE_BPS_TOTAL,
   allocateByShareBps,
   assertSharesSumToTotal,
+  scaleRemainingShares,
 } from "@/src/server/domain/split";
 
 describe("split allocation", () => {
@@ -84,6 +85,44 @@ describe("split allocation", () => {
     expect(withRem).toEqual([
       { userId: "a", amountMinor: 71n },
       { userId: "b", amountMinor: 30n },
+    ]);
+  });
+});
+
+describe("scaleRemainingShares", () => {
+  it("scales 5000/3000 after removing 2000 to exactly 10000", () => {
+    const result = scaleRemainingShares([
+      { userId: "b", shareBps: 3000 },
+      { userId: "a", shareBps: 5000 },
+    ]);
+    expect(result.reduce((acc, s) => acc + s.shareBps, 0)).toBe(SHARE_BPS_TOTAL);
+    expect(result).toEqual([
+      { userId: "a", shareBps: 6250 },
+      { userId: "b", shareBps: 3750 },
+    ]);
+  });
+
+  it("assigns leftover bps by ascending userId", () => {
+    // R=3; floor(2*10000/3)=6666, floor(1*10000/3)=3333; leftover 1 → userId "a"
+    const result = scaleRemainingShares([
+      { userId: "z", shareBps: 1 },
+      { userId: "a", shareBps: 2 },
+    ]);
+    expect(result.reduce((acc, s) => acc + s.shareBps, 0)).toBe(SHARE_BPS_TOTAL);
+    expect(result).toEqual([
+      { userId: "a", shareBps: 6667 },
+      { userId: "z", shareBps: 3333 },
+    ]);
+  });
+
+  it("uses equal shares when remaining prior shares total 0 (R=0)", () => {
+    const result = scaleRemainingShares([
+      { userId: "b", shareBps: 0 },
+      { userId: "a", shareBps: 0 },
+    ]);
+    expect(result).toEqual([
+      { userId: "a", shareBps: 5000 },
+      { userId: "b", shareBps: 5000 },
     ]);
   });
 });

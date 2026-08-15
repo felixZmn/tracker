@@ -5,30 +5,14 @@ import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
 import { getHouseholdForMember } from "@/src/server/services/household-service";
 import type { CashflowNode, CashflowOverview } from "@/src/server/services/cashflow-service";
 import {
+  buildMonthWindow,
   getPersonalTrends,
+  serializeCategoryTrendOverview,
   serializeTrendOverview,
+  type CategoryTrendOverview,
   type TrendOverview,
 } from "@/src/server/services/trend-service";
-
-function addUtcMonths(yearMonth: string, delta: number): string {
-  const ym = YearMonthSchema.parse(yearMonth);
-  const match = /^(\d{4})-(\d{2})$/.exec(ym);
-  const year = Number(match![1]);
-  const month = Number(match![2]);
-  const d = new Date(Date.UTC(year, month - 1 + delta, 1));
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
-
-function buildMonthWindow(endMonth: string, months: number): string[] {
-  const count = Math.min(Math.max(months, 1), 24);
-  const result: string[] = [];
-  for (let i = count - 1; i >= 0; i--) {
-    result.push(addUtcMonths(endMonth, -i));
-  }
-  return result;
-}
+import { aggregateCategoryExpenseTrends } from "@/src/server/domain/category-trends";
 
 export async function getHouseholdCashflowOverview(
   userId: string,
@@ -150,4 +134,61 @@ export async function getHouseholdTrends(
   };
 }
 
-export { serializeTrendOverview, getPersonalTrends };
+function utcYearMonthKey(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+export async function getHouseholdCategoryTrends(
+  userId: string,
+  householdId: string,
+  endMonth: string,
+  months = 6,
+): Promise<CategoryTrendOverview> {
+  const ym = YearMonthSchema.safeParse(endMonth);
+  if (!ym.success) {
+    throw new ServiceError("validation_error", "endMonth must be YYYY-MM");
+  }
+
+  const household = await getHouseholdForMember(userId, householdId);
+  const window = buildMonthWindow(ym.data, months);
+  const first = window[0]!;
+  const last = window[window.length - 1]!;
+  const { start } = utcMonthRange(first);
+  const { end } = utcMonthRange(last);
+
+  const txs = await prisma.transaction.findMany({
+    where: {
+      householdId,
+      voidedAt: null,
+      type: "expense",
+      effectiveAt: { gte: start, lt: end },
+    },
+    select: {
+      amountMinor: true,
+      effectiveAt: true,
+      category: { select: { name: true } },
+    },
+  });
+
+  const aggregated = aggregateCategoryExpenseTrends(
+    txs.map((tx) => ({
+      yearMonth: utcYearMonthKey(tx.effectiveAt),
+      categoryLabel: tx.category?.name,
+      amountMinor: tx.amountMinor,
+    })),
+    window,
+    ym.data,
+  );
+
+  return {
+    currency: household.currency,
+    endMonth: ym.data,
+    months: window,
+    defaultCategoryLabel: aggregated.defaultCategoryLabel,
+    categories: aggregated.categories,
+  };
+}
+
+export { serializeTrendOverview, serializeCategoryTrendOverview, getPersonalTrends };

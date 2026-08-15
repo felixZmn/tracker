@@ -1,11 +1,21 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { prisma } from "@/src/server/db/prisma";
 import { createTestUser, cleanupUser } from "./helpers";
-import { createHousehold, listSplitRatioVersions } from "@/src/server/services/household-service";
-import { createInvite, acceptInvite, equalShares } from "@/src/server/services/invite-service";
-import { getHouseholdForMember } from "@/src/server/services/household-service";
+import {
+  createHousehold,
+  getHouseholdForMember,
+  listSplitRatioVersions,
+} from "@/src/server/services/household-service";
+import {
+  acceptInvite,
+  createInvite,
+  equalShares,
+  getInviteDetailForUser,
+  listPendingInvitesForUser,
+} from "@/src/server/services/invite-service";
 import { SHARE_BPS_TOTAL } from "@/src/server/domain/split";
 import { upsertUserOnLogin } from "@/src/server/services/user-service";
+import { setUserCurrency } from "@/src/server/services/currency-service";
 
 const userIds: string[] = [];
 
@@ -22,7 +32,11 @@ describe("households", () => {
     const hh = await createHousehold(a.user.id, { name: "Home", currency: "EUR" });
     const versions = await listSplitRatioVersions(a.user.id, hh.id);
     expect(versions[0]?.shares).toEqual([
-      { userId: a.user.id, shareBps: SHARE_BPS_TOTAL },
+      expect.objectContaining({
+        userId: a.user.id,
+        shareBps: SHARE_BPS_TOTAL,
+        label: a.user.displayName,
+      }),
     ]);
   });
 
@@ -53,11 +67,7 @@ describe("households", () => {
       code: "forbidden",
     });
 
-    await acceptInvite(
-      b.user.id,
-      invite.id,
-      equalShares([a.user.id, b.user.id]),
-    );
+    await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
     const hhB = await getHouseholdForMember(b.user.id, hh.id);
     expect(hhB.id).toBe(hh.id);
   });
@@ -72,5 +82,36 @@ describe("households", () => {
     expect(invite.inviteeEmail).toBe("nobody@example.com");
     expect(invite.expiresAt).toBeTruthy();
     expect(["sent", "logged", "pending", "failed"]).toContain(invite.emailLastStatus);
+  });
+
+  it("lets a later-created user load and accept an email-only invite", async () => {
+    const a = await createTestUser("he");
+    userIds.push(a.user.id);
+    const hh = await createHousehold(a.user.id, { name: "Late join", currency: "EUR" });
+    const email = `late-join-${Date.now()}@example.com`;
+    const invite = await createInvite(a.user.id, hh.id, email);
+    expect(invite.inviteeUserId).toBeNull();
+
+    const b = await upsertUserOnLogin({
+      oidcSubject: `test-issuer|late-join-${Date.now()}`,
+      email,
+      displayName: "Late Join",
+    });
+    userIds.push(b.id);
+    await setUserCurrency(b.id, "EUR");
+
+    const pending = await listPendingInvitesForUser(b.id);
+    expect(pending.map((p) => p.id)).toContain(invite.id);
+
+    const detail = await getInviteDetailForUser(b.id, invite.id);
+    expect(detail.suggestedShares).toHaveLength(2);
+    expect(detail.suggestedShares.map((s) => s.userId).sort()).toEqual([a.user.id, b.id].sort());
+    expect(detail.suggestedShares.map((s) => s.label).sort()).toEqual(
+      [a.user.displayName ?? a.user.email, "You"].sort(),
+    );
+
+    await acceptInvite(b.id, invite.id, detail.suggestedShares);
+    const hhB = await getHouseholdForMember(b.id, hh.id);
+    expect(hhB.id).toBe(hh.id);
   });
 });

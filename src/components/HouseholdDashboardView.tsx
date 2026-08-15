@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CashflowSankey } from "@/src/components/CashflowSankey";
 import { IncomeExpenseBars } from "@/src/components/IncomeExpenseBars";
+import { CategoryExpenseBars } from "@/src/components/CategoryExpenseBars";
 import { WhoOwesWhomPanel } from "@/src/components/WhoOwesWhomPanel";
 import { apiFetch, type ApiCashflow } from "@/src/lib/api-client";
 
@@ -30,6 +31,16 @@ type WhoOwesResponse = {
     toUserId: string;
     amountMinor: string;
   }[];
+  memberLabels?: Record<string, string>;
+};
+
+type CategoryTrendsResponse = {
+  currency: string;
+  defaultCategoryLabel: string | null;
+  categories: {
+    label: string;
+    months: { yearMonth: string; expenseTotalMinor: string }[];
+  }[];
 };
 
 export function HouseholdDashboardView({
@@ -39,6 +50,7 @@ export function HouseholdDashboardView({
 }: HouseholdDashboardViewProps) {
   const [cashflow, setCashflow] = useState<ApiCashflow | null>(null);
   const [trends, setTrends] = useState<TrendsResponse | null>(null);
+  const [categoryTrends, setCategoryTrends] = useState<CategoryTrendsResponse | null>(null);
   const [whoOwes, setWhoOwes] = useState<WhoOwesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,12 +58,15 @@ export function HouseholdDashboardView({
     void (async () => {
       setError(null);
       try {
-        const [cf, tr, wo] = await Promise.all([
+        const [cf, tr, cat, wo] = await Promise.all([
           apiFetch<ApiCashflow>(
             `/api/v1/households/${householdId}/dashboard/cashflow?yearMonth=${encodeURIComponent(yearMonth)}`,
           ),
           apiFetch<TrendsResponse>(
             `/api/v1/households/${householdId}/dashboard/trends?endMonth=${encodeURIComponent(yearMonth)}&months=6`,
+          ),
+          apiFetch<CategoryTrendsResponse>(
+            `/api/v1/households/${householdId}/dashboard/category-trends?endMonth=${encodeURIComponent(yearMonth)}&months=6`,
           ),
           apiFetch<WhoOwesResponse>(
             `/api/v1/households/${householdId}/dashboard/who-owes-whom?yearMonth=${encodeURIComponent(yearMonth)}`,
@@ -59,6 +74,7 @@ export function HouseholdDashboardView({
         ]);
         setCashflow(cf);
         setTrends(tr);
+        setCategoryTrends(cat);
         setWhoOwes(wo);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not load household dashboard");
@@ -99,12 +115,28 @@ export function HouseholdDashboardView({
       </section>
 
       <section>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-lg text-ink">
+          Expenses by category
+        </h2>
+        {categoryTrends ? (
+          <CategoryExpenseBars
+            currency={categoryTrends.currency}
+            categories={categoryTrends.categories}
+            defaultCategoryLabel={categoryTrends.defaultCategoryLabel}
+          />
+        ) : (
+          <p className="text-sm text-muted">Loading category expenses…</p>
+        )}
+      </section>
+
+      <section>
         {whoOwes ? (
           <WhoOwesWhomPanel
             yearMonth={whoOwes.yearMonth}
             currency={whoOwes.currency}
             status={whoOwes.status}
             obligations={whoOwes.obligations}
+            memberLabels={whoOwes.memberLabels}
           />
         ) : (
           <p className="text-sm text-muted">Loading obligations…</p>

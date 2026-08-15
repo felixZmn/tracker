@@ -2,7 +2,7 @@
 
 ## 1. Sankey layout (incomes → middle → expenses)
 
-**Decision**: Keep server cashflow DTO shape (`incomes[]`, `expenses[]`, totals, leftover) from 001; fix the client Sankey builder so left nodes are income categories, one middle “Cashflow” node equals income total, right nodes are expense categories plus leftover/shortfall. Add horizontal padding / margin so labels are not clipped.
+**Decision**: Keep server cashflow DTO shape (`incomes[]`, `expenses[]`, totals, leftover) from 001; fix the client Sankey builder so left nodes are income categories, one middle “Cashflow” node equals income total, right nodes are expense categories plus leftover/shortfall. Size left and right side space to the **longest label on that side** so labels are never clipped; the chart may grow horizontally or scroll. A fixed side inset that only fits short names is not sufficient (FR-003 / SC-002).
 
 **Rationale**: Math already server-owned; defect is presentation + node wiring. Avoids duplicating totals in the client.
 
@@ -12,13 +12,14 @@
 
 ## 2. Multi-month income vs expense bars
 
-**Decision**: New server endpoint returns an ordered series of `{ yearMonth, incomeTotalMinor, expenseTotalMinor }` for a window (default 6 UTC months ending at selected/current month). Client renders two bars per month from those integers (display formatting only).
+**Decision**: New server endpoint returns an ordered series of `{ yearMonth, incomeTotalMinor, expenseTotalMinor }` for a window (default 6 UTC months ending at selected/current month). Client renders two bars per month from those integers (display formatting only). The plot shows faint **horizontal** money guides at round amounts below the peak, each labeled once; it does **not** caption the full-height amount and does **not** draw vertical lines between months (FR-027).
 
 **Rationale**: Same bucketing and exclusions as Sankey (income/expense only; exclude settlement and transfer). One calculation path.
 
 **Alternatives considered**:
 - Client aggregates from full transaction list: risks drift and large payloads.
 - Include opening-balance deltas in bars: out of scope; bars are cashflow, not balance.
+- Stating the full-height amount (axis top label and/or legend caption) or adding vertical month lines: rejected — FR-027 is horizontal amount guides only.
 
 ## 3. Account opening balance & current balance
 

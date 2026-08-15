@@ -9,9 +9,9 @@ type Params = { params: Promise<{ token: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
   try {
-    await requireUser();
+    const user = await requireUser();
     const { token } = await params;
-    const invite = await getInviteByToken(token);
+    const invite = await getInviteByToken(token, user.id);
     return jsonOk(invite);
   } catch (err) {
     if (err instanceof ServiceError && err.code === "not_found") {

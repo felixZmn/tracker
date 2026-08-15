@@ -1,7 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
-import { getHouseholdForMember, getEffectiveShares } from "@/src/server/services/household-service";
+import {
+  getEffectiveShares,
+  getHouseholdForMember,
+  householdMemberLabel,
+} from "@/src/server/services/household-service";
 import {
   computeSettlementObligations,
   type SettlementTxInput,
@@ -27,6 +31,20 @@ async function resolveSettlementAccount(tx: Prisma.TransactionClient, userId: st
     );
   }
   return oldest;
+}
+
+async function labelsForUserIds(userIds: string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return {};
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, displayName: true, email: true },
+  });
+  const labels: Record<string, string> = {};
+  for (const user of users) {
+    labels[user.id] = householdMemberLabel(user);
+  }
+  return labels;
 }
 
 function parseOverride(raw: unknown): ShareInput[] | null {
@@ -80,7 +98,7 @@ export async function settleHouseholdMonth(
     affectedUserIds.add(tx.userId);
   }
 
-  return prisma.$transaction(async (txClient) => {
+  const result = await prisma.$transaction(async (txClient) => {
     for (const userId of affectedUserIds) {
       await resolveSettlementAccount(txClient, userId);
     }
@@ -201,6 +219,13 @@ export async function settleHouseholdMonth(
       })),
     };
   });
+
+  return {
+    ...result,
+    memberLabels: await labelsForUserIds(
+      result.transfers.flatMap((t) => [t.fromUserId, t.toUserId]),
+    ),
+  };
 }
 
 async function ensureSettlementCategory(
@@ -233,6 +258,10 @@ export async function getSettlement(userId: string, householdId: string, yearMon
   if (!settlement) {
     throw new ServiceError("not_found", "Settlement not found");
   }
+  const memberLabels = await labelsForUserIds(
+    settlement.transfers.flatMap((t) => [t.fromUserId, t.toUserId]),
+  );
+
   return {
     id: settlement.id,
     householdId: settlement.householdId,
@@ -245,6 +274,7 @@ export async function getSettlement(userId: string, householdId: string, yearMon
       amountMinor: moneyToString(t.amountMinor),
       currency: t.currency,
     })),
+    memberLabels,
   };
 }
 

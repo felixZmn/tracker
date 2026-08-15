@@ -45,12 +45,20 @@ export default async function HouseholdDashboardPage({
 
       <div className="mb-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <MonthSwitcher yearMonth={yearMonth} basePath={basePath} />
-        <Link
-          href={`/households/${householdId}/settle`}
-          className="text-sm text-accent hover:underline"
-        >
-          Settle month
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            href={`/households#household-${householdId}`}
+            className="text-sm text-accent hover:underline"
+          >
+            Members
+          </Link>
+          <Link
+            href={`/households/${householdId}/settle?month=${yearMonth}`}
+            className="text-sm text-accent hover:underline"
+          >
+            Settle month
+          </Link>
+        </div>
       </div>
 
       <HouseholdDashboardView

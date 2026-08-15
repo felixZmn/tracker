@@ -19,6 +19,30 @@ const CRITICAL_002 = [
   "/recurring",
 ];
 
+const CRITICAL_008 = [
+  "/households/{householdId}/members",
+  "/households/{householdId}/members/{userId}",
+  "MemberExitRequest",
+  "HouseholdRoster",
+  "shareBps",
+  "label",
+];
+
+const CRITICAL_009 = [
+  "/dashboard/cashflow",
+  "/dashboard/trends",
+  "Settlements received",
+  "Settlements paid",
+  "income/expense only",
+];
+
+const CRITICAL_010 = [
+  "/dashboard/category-trends",
+  "/households/{householdId}/dashboard/category-trends",
+  "defaultCategoryLabel",
+  "Uncategorized",
+];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -46,6 +70,36 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_002) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 008 roster and split-share fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/008-household-members-splits/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_008) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 009 personal settlement cashflow semantics", () => {
+    const yaml = readFileSync(
+      resolve("specs/009-sankey-settlements/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_009) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 010 category-trends paths and fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/010-category-expense-trends/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_010) {
       expect(yaml).toContain(path);
     }
   });
