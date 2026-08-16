@@ -1,11 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import {
-  SplitOverrideEditor,
-  formatSharePercent,
-} from "@/src/components/SplitOverrideEditor";
+import { useRouter } from "next/navigation";
+import { SplitOverrideEditor, formatSharePercent } from "@/src/components/SplitOverrideEditor";
 
 type Household = { id: string; name: string; currency: string };
 type Share = { userId: string; shareBps: number; label?: string };
@@ -84,68 +81,69 @@ function scaleRemainingShares(remaining: Share[]): Share[] {
   return scaled;
 }
 
-export function HouseholdPanel() {
-  const [items, setItems] = useState<Household[]>([]);
+export function HouseholdPanel({
+  householdId,
+  createOnly = false,
+}: {
+  householdId?: string;
+  createOnly?: boolean;
+}) {
+  const router = useRouter();
+  const [household, setHousehold] = useState<Household | null>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("EUR");
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteForId, setInviteForId] = useState<string | null>(null);
-  const [rosters, setRosters] = useState<Record<string, Roster>>({});
-  const [drafts, setDrafts] = useState<Record<string, Share[]>>({});
-  const [history, setHistory] = useState<Record<string, SplitVersion[]>>({});
+  const [roster, setRoster] = useState<Roster | null>(null);
+  const [draft, setDraft] = useState<Share[]>([]);
+  const [versions, setVersions] = useState<SplitVersion[]>([]);
   const [meId, setMeId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [savingId, setSavingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmExit | null>(null);
+  const [showSplitHistory, setShowSplitHistory] = useState(false);
 
-  const loadHousehold = useCallback(async (householdId: string, sessionUserId: string) => {
-    const [rosterRes, histRes] = await Promise.all([
-      fetch(`/api/v1/households/${householdId}/members`),
-      fetch(`/api/v1/households/${householdId}/split-ratios`),
+  const loadHousehold = useCallback(async (id: string, sessionUserId: string) => {
+    const [listRes, rosterRes, histRes] = await Promise.all([
+      fetch("/api/v1/households"),
+      fetch(`/api/v1/households/${id}/members`),
+      fetch(`/api/v1/households/${id}/split-ratios`),
     ]);
+    if (listRes.ok) {
+      const data = (await listRes.json()) as { items: Household[] };
+      setHousehold(data.items.find((h) => h.id === id) ?? null);
+    }
     if (rosterRes.ok) {
-      const roster = (await rosterRes.json()) as Roster;
-      setRosters((prev) => ({ ...prev, [householdId]: roster }));
-      setDrafts((prev) => ({
-        ...prev,
-        [householdId]: roster.items.map((m) => ({
+      const next = (await rosterRes.json()) as Roster;
+      setRoster(next);
+      setDraft(
+        next.items.map((m) => ({
           userId: m.userId,
           shareBps: m.shareBps,
           label: memberLabel(m, sessionUserId),
         })),
-      }));
+      );
     }
     if (histRes.ok) {
       const data = (await histRes.json()) as { items: SplitVersion[] };
-      setHistory((prev) => ({ ...prev, [householdId]: data.items }));
+      setVersions(data.items);
     }
   }, []);
 
   const load = useCallback(async () => {
-    const [hRes, meRes] = await Promise.all([fetch("/api/v1/households"), fetch("/api/v1/me")]);
+    const meRes = await fetch("/api/v1/me");
     let sessionUserId: string | null = null;
     if (meRes.ok) {
       const me = (await meRes.json()) as { id: string };
       sessionUserId = me.id;
       setMeId(me.id);
     }
-    if (!hRes.ok) return;
-    const data = (await hRes.json()) as { items: Household[] };
-    setItems(data.items);
-    if (sessionUserId) {
-      await Promise.all(data.items.map((h) => loadHousehold(h.id, sessionUserId!)));
-    }
-  }, [loadHousehold]);
+    if (createOnly || !householdId || !sessionUserId) return;
+    await loadHousehold(householdId, sessionUserId);
+  }, [createOnly, householdId, loadHousehold]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    const hash = window.location.hash.replace(/^#/, "");
-    if (!hash || items.length === 0) return;
-    document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [items, rosters]);
 
   async function createHousehold(e: React.FormEvent) {
     e.preventDefault();
@@ -159,11 +157,13 @@ export function HouseholdPanel() {
       setError(apiError(await res.json().catch(() => null), "Could not create household"));
       return;
     }
+    const created = (await res.json()) as { id: string };
     setName("");
-    await load();
+    router.push(`/households/${created.id}/dashboard`);
   }
 
-  async function invite(householdId: string) {
+  async function invite() {
+    if (!householdId) return;
     setError(null);
     const res = await fetch(`/api/v1/households/${householdId}/invites`, {
       method: "POST",
@@ -178,21 +178,21 @@ export function HouseholdPanel() {
     if (meId) await loadHousehold(householdId, meId);
   }
 
-  async function saveSplit(householdId: string) {
-    const shares = drafts[householdId] ?? [];
-    const total = shares.reduce((acc, s) => acc + s.shareBps, 0);
+  async function saveSplit() {
+    if (!householdId) return;
+    const total = draft.reduce((acc, s) => acc + s.shareBps, 0);
     if (total !== 10000) {
       setError("The split must add up to 100%.");
       return;
     }
     setError(null);
-    setSavingId(householdId);
+    setSaving(true);
     try {
       const res = await fetch(`/api/v1/households/${householdId}/split-ratios`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          shares: shares.map((s) => ({ userId: s.userId, shareBps: s.shareBps })),
+          shares: draft.map((s) => ({ userId: s.userId, shareBps: s.shareBps })),
         }),
       });
       if (!res.ok) {
@@ -201,12 +201,12 @@ export function HouseholdPanel() {
       }
       if (meId) await loadHousehold(householdId, meId);
     } finally {
-      setSavingId(null);
+      setSaving(false);
     }
   }
 
-  function openExit(household: Household, member: RosterMember) {
-    const roster = rosters[household.id];
+  function openExit(member: RosterMember) {
+    if (!household) return;
     const remaining = (roster?.items ?? [])
       .filter((m) => m.userId !== member.userId)
       .map((m) => ({
@@ -261,165 +261,153 @@ export function HouseholdPanel() {
       return;
     }
     setConfirm(null);
-    await load();
+    if (confirm.kind === "leave") {
+      router.push("/households");
+      return;
+    }
+    if (meId && householdId) await loadHousehold(householdId, meId);
   }
 
-  return (
-    <div className="space-y-8">
+  const pastSplits = versions.filter((v) => v.effectiveTo != null);
+
+  const createForm = (
+    <section>
+      <h2 className="font-[family-name:var(--font-display)] text-lg text-ink">Create household</h2>
+      <p className="mt-1 text-sm text-muted">Start another shared household with its own members and split.</p>
       <form
         onSubmit={(e) => void createHousehold(e)}
-        className="space-y-3 rounded-soft border border-line p-4"
+        className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
       >
-        <h2 className="font-medium text-ink">Create household</h2>
-        <input
-          className="w-full rounded-soft border border-line px-3 py-2"
-          placeholder="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          aria-label="Household name"
-        />
-        <input
-          className="w-full rounded-soft border border-line px-3 py-2"
-          placeholder="Currency"
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-          required
-          aria-label="Household currency"
-        />
-        <button type="submit" className="rounded-soft bg-accent px-4 py-2 text-sm text-white">
+        <label className="block grow">
+          <span className="text-xs font-medium text-muted">Name</span>
+          <input
+            className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+            placeholder="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            aria-label="Household name"
+          />
+        </label>
+        <label className="block sm:w-28">
+          <span className="text-xs font-medium text-muted">Currency</span>
+          <input
+            className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm uppercase outline-none focus:border-accent"
+            placeholder="EUR"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            required
+            aria-label="Household currency"
+          />
+        </label>
+        <button
+          type="submit"
+          className="rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white"
+        >
           Create
         </button>
       </form>
+    </section>
+  );
 
-      <section className="space-y-3">
-        <h2 className="font-medium text-ink">Your households</h2>
-        <ul className="space-y-3">
-          {items.map((h) => {
-            const roster = rosters[h.id];
-            const draft = drafts[h.id] ?? [];
-            const versions = history[h.id] ?? [];
-            return (
-              <li
-                key={h.id}
-                id={`household-${h.id}`}
-                className="scroll-mt-4 rounded-soft border border-line p-4"
+  return (
+    <div className="space-y-10">
+      {!createOnly && household ? (
+        <>
+          <section>
+            <h2 className="font-[family-name:var(--font-display)] text-lg text-ink">Members</h2>
+            {roster ? (
+              <ul className="mt-4 divide-y divide-line">
+                {roster.items.map((m) => (
+                  <li
+                    key={m.userId}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                  >
+                    <span className="text-ink">{memberLabel(m, meId)}</span>
+                    <button
+                      type="button"
+                      className="text-sm text-danger"
+                      onClick={() => openExit(m)}
+                    >
+                      {m.userId === meId ? "Leave" : "Remove"}
+                    </button>
+                  </li>
+                ))}
+                {roster.pendingInvites.map((p) => (
+                  <li key={p.id} className="py-3 text-sm text-muted">
+                    {p.inviteeEmail} · pending
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <label className="block grow">
+                <span className="text-xs font-medium text-muted">Invite by email</span>
+                <input
+                  className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+                  placeholder="name@example.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  aria-label={`Invite email for ${household.name}`}
+                />
+              </label>
+              <button
+                type="button"
+                className="rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white"
+                onClick={() => void invite()}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-medium text-ink">{h.name}</p>
-                    <p className="text-sm text-muted">{h.currency}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Link href={`/households/${h.id}/dashboard`} className="text-sm text-accent">
-                      Dashboard
-                    </Link>
-                    <Link href={`/households/${h.id}/settle`} className="text-sm text-accent">
-                      Settle
-                    </Link>
-                  </div>
-                </div>
+                Invite
+              </button>
+            </div>
+          </section>
 
-                {roster ? (
-                  <div className="mt-4 space-y-3">
-                    <h3 className="text-sm font-medium text-ink">Members</h3>
-                    <ul className="space-y-2">
-                      {roster.items.map((m) => (
-                        <li
-                          key={m.userId}
-                          className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                        >
-                          <span className="text-ink">
-                            {memberLabel(m, meId)}{" "}
-                            <span className="text-muted">
-                              ({formatSharePercent(m.shareBps)})
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            className="text-sm text-danger"
-                            onClick={() => openExit(h, m)}
-                          >
-                            {m.userId === meId ? "Leave" : "Remove"}
-                          </button>
+          {draft.length > 0 ? (
+            <section>
+              <h2 className="font-[family-name:var(--font-display)] text-lg text-ink">
+                How expenses are split
+              </h2>
+              <div className="mt-2">
+                <SplitOverrideEditor shares={draft} onChange={setDraft} title={null} />
+              </div>
+              <button
+                type="button"
+                className="mt-3 rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                disabled={saving}
+                onClick={() => void saveSplit()}
+              >
+                {saving ? "Saving…" : "Save default split"}
+              </button>
+              {pastSplits.length > 0 ? (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    className="text-sm text-accent hover:underline"
+                    onClick={() => setShowSplitHistory((open) => !open)}
+                    aria-expanded={showSplitHistory}
+                  >
+                    {showSplitHistory ? "Hide previous splits" : "Previous splits"}
+                  </button>
+                  {showSplitHistory ? (
+                    <ul className="mt-2 space-y-2 text-xs text-muted">
+                      {pastSplits.map((v) => (
+                        <li key={v.id}>
+                          {new Date(v.effectiveFrom).toLocaleDateString()} →{" "}
+                          {new Date(v.effectiveTo!).toLocaleDateString()}:{" "}
+                          {v.shares
+                            .map((s) => `${s.label ?? "Member"} ${formatSharePercent(s.shareBps)}`)
+                            .join(" · ")}
                         </li>
                       ))}
                     </ul>
-                    {roster.pendingInvites.length > 0 ? (
-                      <div>
-                        <h3 className="text-sm font-medium text-ink">Pending invites</h3>
-                        <ul className="mt-1 space-y-1 text-sm text-muted">
-                          {roster.pendingInvites.map((p) => (
-                            <li key={p.id}>{p.inviteeEmail}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                {draft.length > 0 ? (
-                  <div className="mt-4 space-y-2">
-                    <SplitOverrideEditor
-                      shares={draft}
-                      onChange={(shares) =>
-                        setDrafts((prev) => ({ ...prev, [h.id]: shares }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="rounded-soft bg-accent px-3 py-1.5 text-sm text-white disabled:opacity-50"
-                      disabled={savingId === h.id}
-                      onClick={() => void saveSplit(h.id)}
-                    >
-                      {savingId === h.id ? "Saving…" : "Save default split"}
-                    </button>
-                  </div>
-                ) : null}
-
-                {versions.length > 0 ? (
-                  <ul className="mt-3 space-y-2 text-xs text-muted">
-                    {versions.map((v) => (
-                      <li key={v.id}>
-                        {new Date(v.effectiveFrom).toLocaleDateString()} →{" "}
-                        {v.effectiveTo ? new Date(v.effectiveTo).toLocaleDateString() : "current"}
-                        :{" "}
-                        {v.shares
-                          .map(
-                            (s) =>
-                              `${s.label ?? "Member"} ${formatSharePercent(s.shareBps)}`,
-                          )
-                          .join(" · ")}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                <div className="mt-3 flex gap-2">
-                  <input
-                    className="flex-1 rounded-soft border border-line px-3 py-1.5 text-sm"
-                    placeholder="Invite by email"
-                    value={inviteForId === h.id ? inviteEmail : ""}
-                    onFocus={() => setInviteForId(h.id)}
-                    onChange={(e) => {
-                      setInviteForId(h.id);
-                      setInviteEmail(e.target.value);
-                    }}
-                    aria-label={`Invite email for ${h.name}`}
-                  />
-                  <button
-                    type="button"
-                    className="rounded-soft border border-line px-3 py-1.5 text-sm"
-                    onClick={() => void invite(h.id)}
-                  >
-                    Invite
-                  </button>
+                  ) : null}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              ) : null}
+            </section>
+          ) : null}
+        </>
+      ) : null}
+
+      {createForm}
 
       {confirm ? (
         <div

@@ -188,6 +188,11 @@ async function acceptInviteCore(
       },
     });
 
+    await tx.user.update({
+      where: { id: inviteeUserId },
+      data: { lastUsedHouseholdId: invite.householdId },
+    });
+
     return {
       inviteId: invite.id,
       householdId: invite.householdId,
