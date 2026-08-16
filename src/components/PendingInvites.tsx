@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-  SplitOverrideEditor,
-  formatSharePercent,
-} from "@/src/components/SplitOverrideEditor";
+import { useRouter } from "next/navigation";
+import { SplitOverrideEditor, formatSharePercent } from "@/src/components/SplitOverrideEditor";
 
 type Share = { userId: string; shareBps: number; label?: string };
 
@@ -47,6 +45,7 @@ function friendlyInviteError(message: string) {
 }
 
 export function PendingInvites() {
+  const router = useRouter();
   const [invites, setInvites] = useState<Invite[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Share[]>>({});
   const [error, setError] = useState<string | null>(null);
@@ -58,11 +57,7 @@ export function PendingInvites() {
     if (invRes?.ok) {
       const data = (await invRes.json()) as { items: Invite[] };
       setInvites(data.items);
-      setDrafts(
-        Object.fromEntries(
-          data.items.map((inv) => [inv.id, inv.suggestedShares ?? []]),
-        ),
-      );
+      setDrafts(Object.fromEntries(data.items.map((inv) => [inv.id, inv.suggestedShares ?? []])));
     }
   }
 
@@ -88,7 +83,8 @@ export function PendingInvites() {
         setCurrencyHint(/currency/i.test(message));
         return;
       }
-      window.location.reload();
+      const data = (await res.json()) as { householdId: string };
+      router.push(`/households/${data.householdId}/dashboard`);
     } finally {
       setBusyId(null);
     }
@@ -116,8 +112,8 @@ export function PendingInvites() {
   if (invites.length === 0) return null;
 
   return (
-    <section className="rounded-soft border border-line p-4">
-      <h2 className="font-medium text-ink">Pending invites</h2>
+    <section className="rounded-soft border border-line px-4 py-3">
+      <h2 className="text-sm font-medium text-ink">Invites</h2>
       <ul className="mt-3 space-y-4">
         {invites.map((inv) => {
           const shares = drafts[inv.id] ?? inv.suggestedShares ?? [];
@@ -153,9 +149,7 @@ export function PendingInvites() {
               {shares.length > 0 ? (
                 <SplitOverrideEditor
                   shares={shares}
-                  onChange={(next) =>
-                    setDrafts((prev) => ({ ...prev, [inv.id]: next }))
-                  }
+                  onChange={(next) => setDrafts((prev) => ({ ...prev, [inv.id]: next }))}
                 />
               ) : (
                 <p className="text-xs text-muted">

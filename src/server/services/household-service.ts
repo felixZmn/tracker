@@ -4,10 +4,7 @@ import { sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
 import { SHARE_BPS_TOTAL } from "@/src/server/domain/split";
 import { CurrencyCodeSchema } from "@/src/lib/schemas";
-import {
-  currentUtcYearMonth,
-  utcMonthRange,
-} from "@/src/server/api/serialize";
+import { currentUtcYearMonth, utcMonthRange } from "@/src/server/api/serialize";
 import { setUserCurrency } from "@/src/server/services/currency-service";
 
 export async function listHouseholdsForUser(userId: string) {
@@ -31,6 +28,20 @@ export async function getHouseholdForMember(
     throw new ServiceError("forbidden", "You do not have access to this household");
   }
   return membership.household;
+}
+
+export async function touchLastUsedHousehold(userId: string, householdId: string): Promise<void> {
+  const membership = await prisma.householdMembership.findFirst({
+    where: { householdId, userId, status: "active" },
+    select: { id: true },
+  });
+  if (!membership) {
+    return;
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { lastUsedHouseholdId: householdId },
+  });
 }
 
 export async function createHousehold(
@@ -91,16 +102,26 @@ export async function createHousehold(
       },
     });
 
+    await tx.user.update({
+      where: { id: userId },
+      data: { lastUsedHouseholdId: household.id },
+    });
+
     return household;
   });
 }
 
 export type ShareBpsInput = { userId: string; shareBps: number; label?: string };
 
-export function householdMemberLabel(user: {
-  displayName?: string | null;
-  email?: string | null;
-} | null | undefined): string {
+export function householdMemberLabel(
+  user:
+    | {
+        displayName?: string | null;
+        email?: string | null;
+      }
+    | null
+    | undefined,
+): string {
   const name = user?.displayName?.trim();
   if (name) return name;
   const email = user?.email?.trim();
@@ -155,9 +176,7 @@ export async function listHouseholdRoster(
     }),
   ]);
 
-  const shareByUser = new Map(
-    (currentVersion?.shares ?? []).map((s) => [s.userId, s.shareBps]),
-  );
+  const shareByUser = new Map((currentVersion?.shares ?? []).map((s) => [s.userId, s.shareBps]));
 
   return {
     items: memberships.map((m) => ({
@@ -210,10 +229,7 @@ export async function createSplitRatioVersion(
     }
   }
   if (shares.length !== activeIds.size) {
-    throw new ServiceError(
-      "validation_error",
-      "Split must include exactly all active members",
-    );
+    throw new ServiceError("validation_error", "Split must include exactly all active members");
   }
 
   const from = effectiveFrom ?? new Date();
@@ -295,10 +311,7 @@ export async function ensureSplitCoversDate(
     orderBy: { effectiveFrom: "asc" },
   });
   if (!earliest) {
-    throw new ServiceError(
-      "validation_error",
-      "No split ratio in effect for this date",
-    );
+    throw new ServiceError("validation_error", "No split ratio in effect for this date");
   }
   if (earliest.effectiveFrom.getTime() <= at.getTime()) {
     return;

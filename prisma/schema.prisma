@@ -59,6 +59,9 @@ model User {
   transactions               Transaction[]           @relation("TxOwner")
   transactionsCreated        Transaction[]           @relation("TxCreatedBy")
   transactionsUpdated        Transaction[]           @relation("TxUpdatedBy")
+  lastUsedHouseholdId        String?
+  lastUsedHousehold          Household?              @relation("UserLastUsedHousehold", fields: [lastUsedHouseholdId], references: [id], onDelete: SetNull)
+
   memberships                HouseholdMembership[]
   invitesSent                HouseholdInvite[]       @relation("InviteInviter")
   invitesReceived            HouseholdInvite[]       @relation("InviteInvitee")
@@ -163,6 +166,7 @@ model Household {
   updatedAt       DateTime @updatedAt
 
   createdBy            User                  @relation("HouseholdCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  lastUsedByUsers      User[]                @relation("UserLastUsedHousehold")
   memberships          HouseholdMembership[]
   invites              HouseholdInvite[]
   splitVersions        SplitRatioVersion[]

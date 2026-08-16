@@ -42,7 +42,7 @@ export default function InviteAcceptPage({ params }: { params: Promise<{ token: 
   }, [token]);
 
   function onAccept() {
-    if (!token) return;
+    if (!token || !invite) return;
     setError(null);
     startTransition(async () => {
       try {
@@ -50,7 +50,7 @@ export default function InviteAcceptPage({ params }: { params: Promise<{ token: 
           method: "POST",
           body: JSON.stringify({ shares }),
         });
-        router.push("/households");
+        router.push(`/households/${invite.householdId}/dashboard`);
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not accept invite");
