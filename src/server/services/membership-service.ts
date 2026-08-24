@@ -75,6 +75,12 @@ export async function unsettledMonthsForMember(
   return unsettled;
 }
 
+/**
+ * Remove (or self-leave) an active household member.
+ *
+ * Permission model is flat by design: any active household member may remove
+ * another member (or themselves). There is no owner/admin role gate.
+ */
 export async function removeHouseholdMember(
   actorUserId: string,
   householdId: string,

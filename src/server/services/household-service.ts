@@ -204,6 +204,12 @@ export function assertShareBpsTotal(shares: ShareBpsInput[]) {
   }
 }
 
+/**
+ * Create a new effective split-ratio version for a household.
+ *
+ * Permission model is flat by design: any active household member may change
+ * split ratios. There is no owner/admin role gate.
+ */
 export async function createSplitRatioVersion(
   actorUserId: string,
   householdId: string,

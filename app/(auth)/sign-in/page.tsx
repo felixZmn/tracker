@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { signIn, signOut, auth } from "@/src/server/auth/auth";
 import { requireUser, AuthError } from "@/src/server/auth/session";
+import { safeCallbackUrl } from "@/src/lib/safe-redirect";
 
 type SearchParams = Promise<{ callbackUrl?: string }>;
 
@@ -24,7 +25,7 @@ export default async function SignInPage({
   }
 
   const params = await searchParams;
-  const callbackUrl = params.callbackUrl || "/dashboard";
+  const callbackUrl = safeCallbackUrl(params.callbackUrl);
 
   return (
     <main className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-16">

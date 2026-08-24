@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import { authConfig, oidcIssuer } from "@/src/server/auth/auth.config";
+import { resolveAuthEnv } from "@/src/server/auth/env";
 import { upsertUserOnLogin } from "@/src/server/services/user-service";
 
 /**
@@ -9,9 +10,11 @@ import { upsertUserOnLogin } from "@/src/server/services/user-service";
  * AUTH_DEV_USER is optional documentation for integration tests that mock
  * sessions; it does NOT enable a Credentials provider — Auth.js remains OIDC-only.
  */
+const authEnv = resolveAuthEnv();
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  secret: process.env.AUTH_SECRET ?? "dev-only-change-me",
+  secret: authEnv.secret,
   callbacks: {
     ...authConfig.callbacks,
     async jwt({ token, account, profile }) {

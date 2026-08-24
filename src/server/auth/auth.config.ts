@@ -1,12 +1,12 @@
 import type { NextAuthConfig } from "next-auth";
+import { resolveAuthEnv } from "@/src/server/auth/env";
 
 /**
  * Edge-compatible Auth.js config (no Prisma / Node-only imports).
  * Used by middleware. Full callbacks with user upsert live in auth.ts.
  */
-const oidcIssuer = process.env.AUTH_OIDC_ISSUER ?? "https://example.invalid/oidc";
-const oidcClientId = process.env.AUTH_OIDC_CLIENT_ID ?? "tracker";
-const oidcClientSecret = process.env.AUTH_OIDC_CLIENT_SECRET ?? "replace-me";
+const authEnv = resolveAuthEnv();
+const oidcIssuer = authEnv.oidcIssuer;
 
 export const authConfig = {
   providers: [
@@ -15,11 +15,9 @@ export const authConfig = {
       name: "OIDC",
       type: "oidc",
       issuer: oidcIssuer,
-      clientId: oidcClientId,
-      clientSecret: oidcClientSecret,
-      ...(process.env.AUTH_OIDC_WELL_KNOWN
-        ? { wellKnown: process.env.AUTH_OIDC_WELL_KNOWN }
-        : {}),
+      clientId: authEnv.oidcClientId,
+      clientSecret: authEnv.oidcClientSecret,
+      ...(authEnv.oidcWellKnown ? { wellKnown: authEnv.oidcWellKnown } : {}),
       authorization: {
         params: {
           scope: "openid email profile",
