@@ -55,6 +55,12 @@ function parseOverride(raw: unknown): ShareInput[] | null {
   });
 }
 
+/**
+ * Post settlements for a household calendar month.
+ *
+ * Permission model is flat by design: any active household member may settle
+ * a month. There is no owner/admin role gate.
+ */
 export async function settleHouseholdMonth(
   actorUserId: string,
   householdId: string,
