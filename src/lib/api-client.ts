@@ -11,6 +11,7 @@ export type ApiCategory = {
   id: string;
   name: string;
   kind: "income" | "expense";
+  helpText?: string | null;
 };
 
 export type ApiTransaction = {

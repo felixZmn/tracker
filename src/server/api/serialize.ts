@@ -33,6 +33,7 @@ export function serializeCategory(category: Category) {
     id: category.id,
     name: category.name,
     kind: category.kind,
+    helpText: category.helpText ?? null,
   };
 }
 

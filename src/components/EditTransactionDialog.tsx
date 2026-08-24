@@ -34,6 +34,7 @@ export function EditTransactionDialog({
   const [amountMajor, setAmountMajor] = useState("");
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [showCategoryHelp, setShowCategoryHelp] = useState(false);
   const [effectiveAt, setEffectiveAt] = useState("");
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [originalHouseholdId, setOriginalHouseholdId] = useState<string | null>(
@@ -227,12 +228,32 @@ export function EditTransactionDialog({
               ))}
             </select>
           </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Category</span>
+          <div className="block">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">Category</span>
+              {(() => {
+                const selected = categories.find((c) => c.id === categoryId);
+                if (!selected?.helpText) return null;
+                return (
+                  <button
+                    type="button"
+                    aria-label={`Help for ${selected.name}`}
+                    title="Show help"
+                    onClick={() => setShowCategoryHelp((v) => !v)}
+                    className="rounded border border-line px-1.5 py-0.5 text-xs text-muted hover:text-ink"
+                  >
+                    Info
+                  </button>
+                );
+              })()}
+            </div>
             <select
               required
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                setShowCategoryHelp(false);
+              }}
               className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
             >
               {categories.map((c) => (
@@ -241,7 +262,15 @@ export function EditTransactionDialog({
                 </option>
               ))}
             </select>
-          </label>
+            {showCategoryHelp
+              ? (() => {
+                  const selected = categories.find((c) => c.id === categoryId);
+                  return selected?.helpText ? (
+                    <p className="mt-1 text-xs text-muted">{selected.helpText}</p>
+                  ) : null;
+                })()
+              : null}
+          </div>
           <label className="block">
             <span className="text-xs font-medium text-muted">Date</span>
             <input

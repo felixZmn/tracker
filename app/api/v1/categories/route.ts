@@ -11,6 +11,7 @@ import {
 const CreateSchema = z.object({
   name: z.string().min(1),
   kind: z.enum(["income", "expense"]),
+  helpText: z.string().nullable().optional(),
 });
 
 export async function GET() {
