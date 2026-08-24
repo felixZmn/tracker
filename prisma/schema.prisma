@@ -51,6 +51,7 @@ model User {
   displayName    String?
   currency       String?
   currencyLocked Boolean  @default(false)
+  defaultCategoriesProvisionedAt DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -103,6 +104,7 @@ model Category {
   userId     String
   name       String
   kind       CategoryKind
+  helpText   String?
   archivedAt DateTime?
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt

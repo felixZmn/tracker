@@ -1,6 +1,8 @@
 /**
  * Edge-safe Auth.js environment resolution.
- * Production fails closed on missing or placeholder secrets.
+ * Production process startup fails closed on missing or placeholder secrets.
+ * During `next build` (NEXT_PHASE=phase-production-build), the check is
+ * skipped so CI can compile without baking real AUTH_* into the image.
  */
 
 const PLACEHOLDER_SECRETS = new Set([
@@ -32,9 +34,12 @@ export function isInsecureIssuer(value: string | undefined): boolean {
 
 /**
  * Resolve Auth.js / OIDC settings from the environment.
- * Throws in production when required values are missing or known placeholders.
- * Outside production, supplies local-only placeholders so tests and unset
- * local env can still load the module — never use those in production.
+ * Throws at production process startup when required values are missing or
+ * known placeholders. Skips that check during Next.js compile
+ * (`NEXT_PHASE=phase-production-build`) so `next build` / CI can collect page
+ * data without real secrets. Outside production runtime, supplies local-only
+ * placeholders so tests and unset local env can still load the module — never
+ * use those in production.
  */
 export function resolveAuthEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -45,9 +50,11 @@ export function resolveAuthEnv(
   const oidcClientSecret = env.AUTH_OIDC_CLIENT_SECRET?.trim() || undefined;
   const oidcWellKnown = env.AUTH_OIDC_WELL_KNOWN?.trim() || undefined;
 
-  const production = env.NODE_ENV === "production";
+  const productionRuntime =
+    env.NODE_ENV === "production" &&
+    env.NEXT_PHASE !== "phase-production-build";
 
-  if (production) {
+  if (productionRuntime) {
     const problems: string[] = [];
     if (isInsecureSecret(secret)) {
       problems.push("AUTH_SECRET is missing or a known placeholder");

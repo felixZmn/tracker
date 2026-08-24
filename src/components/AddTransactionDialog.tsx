@@ -32,6 +32,7 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
   const [amountMajor, setAmountMajor] = useState("");
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [showCategoryHelp, setShowCategoryHelp] = useState(false);
   const [effectiveAt, setEffectiveAt] = useState(() => toDateTimeLocalValue());
   const [households, setHouseholds] = useState<{ id: string; name: string }[]>([]);
   const [householdId, setHouseholdId] = useState("");
@@ -252,12 +253,34 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
             </select>
           </label>
 
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Category</span>
+          <div className="block">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted">Category</span>
+              {(() => {
+                const selected = filteredCategories.find((c) => c.id === categoryId);
+                if (!selected?.helpText) return null;
+                return (
+                  <button
+                    type="button"
+                    aria-label={`Help for ${selected.name}`}
+                    title="Show help"
+                    onClick={() =>
+                      setShowCategoryHelp((v) => !v)
+                    }
+                    className="rounded border border-line px-1.5 py-0.5 text-xs text-muted hover:text-ink"
+                  >
+                    Info
+                  </button>
+                );
+              })()}
+            </div>
             <select
               required
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                setShowCategoryHelp(false);
+              }}
               className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
             >
               {filteredCategories.length === 0 ? (
@@ -270,7 +293,15 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
                 ))
               )}
             </select>
-          </label>
+            {showCategoryHelp
+              ? (() => {
+                  const selected = filteredCategories.find((c) => c.id === categoryId);
+                  return selected?.helpText ? (
+                    <p className="mt-1 text-xs text-muted">{selected.helpText}</p>
+                  ) : null;
+                })()
+              : null}
+          </div>
 
           <label className="block">
             <span className="text-xs font-medium text-muted">Date</span>

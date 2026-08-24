@@ -28,7 +28,7 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **Purpose**: Align contract smoke with the planned API/UI surfaces
 
-- [ ] T001 [P] Add contract smoke in `tests/unit/default-categories-layout.test.ts` asserting `specs/014-default-categories/contracts/categories-api.md` names `GET/POST /api/v1/categories`, `PATCH /api/v1/categories/{categoryId}`, soft-archive via `archived`, and `specs/014-default-categories/contracts/category-help-ui.md` requires on-demand (not always-on) help
+- [x] T001 [P] Add contract smoke in `tests/unit/default-categories-layout.test.ts` asserting `specs/014-default-categories/contracts/categories-api.md` names `GET/POST /api/v1/categories`, `PATCH /api/v1/categories/{categoryId}`, soft-archive via `archived`, and `specs/014-default-categories/contracts/category-help-ui.md` requires on-demand (not always-on) help
 
 ---
 
@@ -38,14 +38,14 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete
 
-- [ ] T002 [P] Add failing unit tests in `tests/unit/default-categories.test.ts` for the starter catalog: exactly 18 entries; names/kinds match FR-003; **every** `helpText` is non-empty; Subscriptions helpText covers software/SaaS/tools; Utilities helpText covers utilities and VPS/hosting/server intents (FR-003a, SC-007 data side)
-- [ ] T003 [P] Add failing unit/service tests in `tests/unit/ensure-starter-categories.test.ts` for `ensureStarterCategories`: flag null + 0 **total** category rows (including archived) → insert 18 and set flag; flag null + existing rows (active or archived) → set flag only; flag set + 0 active → no insert (empty-by-choice)
-- [ ] T004 Add nullable `Category.helpText` (`String?`) and nullable `User.defaultCategoriesProvisionedAt` (`DateTime?`) in `prisma/schema.prisma`; add a partial unique index on `(userId, name, kind)` WHERE `archivedAt IS NULL` (migration SQL as needed); generate Prisma migration
-- [ ] T005 Implement starter catalog constant (18 `{ name, kind, helpText }` with non-empty help) in `src/server/domain/default-categories.ts` per FR-003 / FR-003a and [data-model.md](./data-model.md)
-- [ ] T006 Implement `ensureStarterCategories(userId)` in `src/server/services/category-service.ts` per [data-model.md](./data-model.md): serialize concurrent calls (e.g. lock user row in a transaction); count **all** category rows; insert only when count is 0 and flag is null; skip active name+kind collisions; set `defaultCategoriesProvisionedAt`
-- [ ] T007 Call `ensureStarterCategories` **only** at the start of `listCategories` in `src/server/services/category-service.ts` (covers `GET /api/v1/categories`, `app/(app)/settings/categories/page.tsx`, `app/(app)/settings/recurring/page.tsx`, `app/(app)/dashboard/page.tsx`). Do not seed from `app/api/v1/households/.../members/.../categories`
-- [ ] T008 Extend `serializeCategory` in `src/server/api/serialize.ts` and `ApiCategory` in `src/lib/api-client.ts` to include `helpText: string | null`
-- [ ] T009 Make T002 and T003 pass against `src/server/domain/default-categories.ts` and `src/server/services/category-service.ts`
+- [x] T002 [P] Add failing unit tests in `tests/unit/default-categories.test.ts` for the starter catalog: exactly 18 entries; names/kinds match FR-003; **every** `helpText` is non-empty; Subscriptions helpText covers software/SaaS/tools; Utilities helpText covers utilities and VPS/hosting/server intents (FR-003a, SC-007 data side)
+- [x] T003 [P] Add failing unit/service tests in `tests/unit/ensure-starter-categories.test.ts` for `ensureStarterCategories`: flag null + 0 **total** category rows (including archived) → insert 18 and set flag; flag null + existing rows (active or archived) → set flag only; flag set + 0 active → no insert (empty-by-choice)
+- [x] T004 Add nullable `Category.helpText` (`String?`) and nullable `User.defaultCategoriesProvisionedAt` (`DateTime?`) in `prisma/schema.prisma`; add a partial unique index on `(userId, name, kind)` WHERE `archivedAt IS NULL` (migration SQL as needed); generate Prisma migration
+- [x] T005 Implement starter catalog constant (18 `{ name, kind, helpText }` with non-empty help) in `src/server/domain/default-categories.ts` per FR-003 / FR-003a and [data-model.md](./data-model.md)
+- [x] T006 Implement `ensureStarterCategories(userId)` in `src/server/services/category-service.ts` per [data-model.md](./data-model.md): serialize concurrent calls (e.g. lock user row in a transaction); count **all** category rows; insert only when count is 0 and flag is null; skip active name+kind collisions; set `defaultCategoriesProvisionedAt`
+- [x] T007 Call `ensureStarterCategories` **only** at the start of `listCategories` in `src/server/services/category-service.ts` (covers `GET /api/v1/categories`, `app/(app)/settings/categories/page.tsx`, `app/(app)/settings/recurring/page.tsx`, `app/(app)/dashboard/page.tsx`). Do not seed from `app/api/v1/households/.../members/.../categories`
+- [x] T008 Extend `serializeCategory` in `src/server/api/serialize.ts` and `ApiCategory` in `src/lib/api-client.ts` to include `helpText: string | null`
+- [x] T009 Make T002 and T003 pass against `src/server/domain/default-categories.ts` and `src/server/services/category-service.ts`
 
 **Checkpoint**: Schema + ensure + catalog ready; stories can add API/UI on top
 
@@ -62,14 +62,14 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation.**
 > Authz tests MUST prove denied cross-user access.
 
-- [ ] T010 [P] [US1] Integration tests in `tests/integration/default-categories.test.ts`: new empty user — first `listCategories` / GET yields 18 FR-003 names; second call still 18 (no duplicates); **create an expense transaction using a seeded starter category id** (SC-002); user A cannot list user B’s categories (SR-001, SR-002)
-- [ ] T011 [P] [US1] Extend `tests/integration/default-categories.test.ts`: unauthenticated GET `/api/v1/categories` remains 401; concurrent `ensureStarterCategories` / parallel list for the same new user does not create duplicate active name+kind rows (FR-007)
+- [x] T010 [P] [US1] Integration tests in `tests/integration/default-categories.test.ts`: new empty user — first `listCategories` / GET yields 18 FR-003 names; second call still 18 (no duplicates); **create an expense transaction using a seeded starter category id** (SC-002); user A cannot list user B’s categories (SR-001, SR-002)
+- [x] T011 [P] [US1] Extend `tests/integration/default-categories.test.ts`: unauthenticated GET `/api/v1/categories` remains 401; concurrent `ensureStarterCategories` / parallel list for the same new user does not create duplicate active name+kind rows (FR-007)
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Update `GET` in `app/api/v1/categories/route.ts` so listing goes through `listCategories` (ensure + serialize with `helpText`) per [contracts/categories-api.md](./contracts/categories-api.md)
-- [ ] T013 [US1] Confirm RSC category loads already use `listCategories` in `app/(app)/settings/categories/page.tsx`, `app/(app)/settings/recurring/page.tsx`, and `app/(app)/dashboard/page.tsx` (fix any direct Prisma category queries that bypass ensure)
-- [ ] T014 [US1] Make T010 and T011 pass
+- [x] T012 [US1] Update `GET` in `app/api/v1/categories/route.ts` so listing goes through `listCategories` (ensure + serialize with `helpText`) per [contracts/categories-api.md](./contracts/categories-api.md)
+- [x] T013 [US1] Confirm RSC category loads already use `listCategories` in `app/(app)/settings/categories/page.tsx`, `app/(app)/settings/recurring/page.tsx`, and `app/(app)/dashboard/page.tsx` (fix any direct Prisma category queries that bypass ensure)
+- [x] T014 [US1] Make T010 and T011 pass
 
 **Checkpoint**: Empty new users are ready to categorize (MVP)
 
@@ -83,16 +83,16 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 2 (MANDATORY — authz) ⚠️
 
-- [ ] T015 [P] [US2] Integration tests in `tests/integration/default-categories.test.ts`: POST create with optional `helpText`; PATCH own category name/`helpText` (including clear); PATCH `archived: true` removes from subsequent GET list; PATCH another user’s categoryId is denied/not found; GET returns `helpText`
-- [ ] T016 [P] [US2] Extend `tests/unit/default-categories-layout.test.ts` that `src/components/CategorySettings.tsx` and `src/components/AddTransactionDialog.tsx` implement on-demand help (info affordance), do not always render help under every category name, and settings exposes an archive control per [contracts/category-help-ui.md](./contracts/category-help-ui.md)
+- [x] T015 [P] [US2] Integration tests in `tests/integration/default-categories.test.ts`: POST create with optional `helpText`; PATCH own category name/`helpText` (including clear); PATCH `archived: true` removes from subsequent GET list; PATCH another user’s categoryId is denied/not found; GET returns `helpText`
+- [x] T016 [P] [US2] Extend `tests/unit/default-categories-layout.test.ts` that `src/components/CategorySettings.tsx` and `src/components/AddTransactionDialog.tsx` implement on-demand help (info affordance), do not always render help under every category name, and settings exposes an archive control per [contracts/category-help-ui.md](./contracts/category-help-ui.md)
 
 ### Implementation for User Story 2
 
-- [ ] T017 [US2] Extend `createCategory` in `src/server/services/category-service.ts` to accept optional `helpText` (sanitize via existing helpers); reject active name+kind conflicts; update POST body Zod in `app/api/v1/categories/route.ts`
-- [ ] T018 [US2] Add `updateCategory` in `src/server/services/category-service.ts` and `PATCH` handler in `app/api/v1/categories/[categoryId]/route.ts` (owner-only; optional `name`, `helpText`, `archived: true` soft-archive) per [contracts/categories-api.md](./contracts/categories-api.md)
-- [ ] T019 [US2] Update `src/components/CategorySettings.tsx`: optional help on create; per-row on-demand help; edit/clear help and rename via PATCH; soft-archive control that calls PATCH `archived: true`
-- [ ] T020 [P] [US2] Update `src/components/AddTransactionDialog.tsx` and `src/components/EditTransactionDialog.tsx` with on-demand help for the selected/focused category when `helpText` is present (active categories only)
-- [ ] T021 [US2] Make T015 and T016 pass
+- [x] T017 [US2] Extend `createCategory` in `src/server/services/category-service.ts` to accept optional `helpText` (sanitize via existing helpers); reject active name+kind conflicts; update POST body Zod in `app/api/v1/categories/route.ts`
+- [x] T018 [US2] Add `updateCategory` in `src/server/services/category-service.ts` and `PATCH` handler in `app/api/v1/categories/[categoryId]/route.ts` (owner-only; optional `name`, `helpText`, `archived: true` soft-archive) per [contracts/categories-api.md](./contracts/categories-api.md)
+- [x] T019 [US2] Update `src/components/CategorySettings.tsx`: optional help on create; per-row on-demand help; edit/clear help and rename via PATCH; soft-archive control that calls PATCH `archived: true`
+- [x] T020 [P] [US2] Update `src/components/AddTransactionDialog.tsx` and `src/components/EditTransactionDialog.tsx` with on-demand help for the selected/focused category when `helpText` is present (active categories only)
+- [x] T021 [US2] Make T015 and T016 pass
 
 **Checkpoint**: Help text, rename, soft-archive, and normal category management work for starters and customs
 
@@ -106,12 +106,12 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 ### Tests for User Story 3 (MANDATORY — ensure matrix / authz adjacent) ⚠️
 
-- [ ] T022 [US3] Extend `tests/integration/default-categories.test.ts`: user with pre-existing category rows — ensure sets `defaultCategoriesProvisionedAt` without inserting the 18; after provision, soft-archive all active categories then ensure again — still no new inserts (no re-seed)
+- [x] T022 [US3] Extend `tests/integration/default-categories.test.ts`: user with pre-existing category rows — ensure sets `defaultCategoriesProvisionedAt` without inserting the 18; after provision, soft-archive all active categories then ensure again — still no new inserts (no re-seed)
 
 ### Implementation for User Story 3
 
-- [ ] T023 [US3] Verify/adjust `ensureStarterCategories` in `src/server/services/category-service.ts` so US3 cases match [data-model.md](./data-model.md) (all-rows count, flag-only path, empty-by-choice); no separate public seed endpoint
-- [ ] T024 [US3] Make T022 pass
+- [x] T023 [US3] Verify/adjust `ensureStarterCategories` in `src/server/services/category-service.ts` so US3 cases match [data-model.md](./data-model.md) (all-rows count, flag-only path, empty-by-choice); no separate public seed endpoint
+- [x] T024 [US3] Make T022 pass
 
 **Checkpoint**: Backfill and no-re-seed behavior locked in
 
@@ -121,9 +121,9 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `tests/`
 
 **Purpose**: Quickstart validation and regression safety
 
-- [ ] T025 [P] Run `specs/014-default-categories/quickstart.md` automated Vitest commands and fix failures
-- [ ] T026 [P] Confirm existing category/transaction suites still pass (`pnpm exec vitest run` for relevant category/transaction integration tests); no split/settle math changes
-- [ ] T027 [P] Sanitize review: starter `helpText` and user-supplied helpText use the same trust-boundary helpers as other free text in `src/server/api/sanitize.ts` / `category-service.ts`
+- [x] T025 [P] Run `specs/014-default-categories/quickstart.md` automated Vitest commands and fix failures
+- [x] T026 [P] Confirm existing category/transaction suites still pass (`pnpm exec vitest run` for relevant category/transaction integration tests); no split/settle math changes
+- [x] T027 [P] Sanitize review: starter `helpText` and user-supplied helpText use the same trust-boundary helpers as other free text in `src/server/api/sanitize.ts` / `category-service.ts`
 
 ---
 

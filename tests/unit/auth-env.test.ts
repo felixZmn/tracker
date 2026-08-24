@@ -66,6 +66,29 @@ describe("resolveAuthEnv", () => {
     expect(env.oidcClientId).toBe("tracker");
     expect(env.oidcClientSecret).toBe("replace-me");
   });
+
+  it("allows missing values during next build (phase-production-build)", () => {
+    const env = resolveAuthEnv({
+      NODE_ENV: "production",
+      NEXT_PHASE: "phase-production-build",
+    });
+    expect(env.secret).toBe("dev-only-change-me");
+    expect(env.oidcIssuer).toBe("https://example.invalid/oidc");
+    expect(env.oidcClientId).toBe("tracker");
+    expect(env.oidcClientSecret).toBe("replace-me");
+  });
+
+  it("still rejects missing AUTH_SECRET at production runtime without NEXT_PHASE", () => {
+    expect(() =>
+      resolveAuthEnv({
+        NODE_ENV: "production",
+        AUTH_SECRET: undefined,
+        AUTH_OIDC_ISSUER: secureEnv.AUTH_OIDC_ISSUER,
+        AUTH_OIDC_CLIENT_ID: secureEnv.AUTH_OIDC_CLIENT_ID,
+        AUTH_OIDC_CLIENT_SECRET: secureEnv.AUTH_OIDC_CLIENT_SECRET,
+      }),
+    ).toThrow(/AUTH_SECRET/);
+  });
 });
 
 describe("placeholder detection", () => {
