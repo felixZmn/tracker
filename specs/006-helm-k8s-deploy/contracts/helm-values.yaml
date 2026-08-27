@@ -69,8 +69,7 @@ externalDatabase:
 # Application env — secrets via existingSecret preferred
 app:
   existingSecret: ""                  # keys: auth-secret, auth-oidc-client-secret, ...
-  authUrl: ""                         # AUTH_URL / public URL
-  appBaseUrl: ""
+  appBaseUrl: ""                      # public origin → AUTH_URL, APP_BASE_URL, NEXT_PUBLIC_APP_URL
   oidc:
     issuer: ""
     clientId: ""

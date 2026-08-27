@@ -53,7 +53,7 @@ kubectl -n tracker create secret generic tracker-app \
   --from-literal=auth-oidc-client-secret='...'
 ```
 
-Set `app.existingSecret: tracker-app` plus `app.authUrl`, `app.appBaseUrl`, `app.oidc.issuer`, `app.oidc.clientId`.
+Set `app.existingSecret: tracker-app`, `app.appBaseUrl` to the Tracker public origin (e.g. `https://tracker.example.com`), plus `app.oidc.issuer` and `app.oidc.clientId`. That origin is used for Auth.js (`AUTH_URL`) and invite links. Register `{appBaseUrl}/api/auth/callback/oidc` at the IdP.
 
 For bundled Postgres, set `postgresql.auth.password` at install time (or `postgresql.auth.existingSecret`). Do **not** commit real passwords.
 

@@ -1,9 +1,23 @@
-# Build context is the repo root; only the prebuilt dist/ is needed for the lean image.
-
-# Ignore everything by default
-*
-
-# Allow packaging inputs
-!dist/
-!dist/**
-!Dockerfile
+# Multi-stage image builds from source; exclude non-build noise.
+node_modules
+.next
+dist
+.git
+.github
+.cursor
+.specify
+specs
+tests
+coverage
+playwright-report
+test-results
+.env
+.env.*
+!.env.example
+*.md
+!README.md
+.DS_Store
+*.log
+docker-compose.yml
+charts
+agent-transcripts

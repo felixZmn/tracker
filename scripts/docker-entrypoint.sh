@@ -29,13 +29,42 @@ if [ -z "${DATABASE_URL:-}" ]; then
   exit 1
 fi
 
+# Prisma migrate reads the `schema` query param. CNPG role URIs usually omit
+# it; without the pin, migrate lists the empty user-named schema and fails
+# when creating the migrations table that already lives in public.
+append_query_param() {
+  key="$1"
+  value="$2"
+  case "${DATABASE_URL}" in
+    *"?"${key}"="*|*"&"${key}"="*) return 0 ;;
+  esac
+  case "${DATABASE_URL}" in
+    *\?*) export DATABASE_URL="${DATABASE_URL}&${key}=${value}" ;;
+    *) export DATABASE_URL="${DATABASE_URL}?${key}=${value}" ;;
+  esac
+}
+
+append_query_param schema public
+
+if [ "${NODE_ENV:-}" = "production" ]; then
+  if [ -z "${AUTH_SECRET:-}" ] || [ "${AUTH_SECRET}" = "generate-a-long-random-secret" ] || [ "${AUTH_SECRET}" = "dev-only-change-me" ]; then
+    echo "error: AUTH_SECRET is missing or a placeholder — OIDC login will fail. Set app.existingSecret (key auth-secret)." >&2
+    exit 1
+  fi
+  if [ -z "${AUTH_OIDC_ISSUER:-}" ] || [ -z "${AUTH_OIDC_CLIENT_ID:-}" ] || [ -z "${AUTH_OIDC_CLIENT_SECRET:-}" ]; then
+    echo "error: AUTH_OIDC_ISSUER, AUTH_OIDC_CLIENT_ID, and AUTH_OIDC_CLIENT_SECRET are required for login." >&2
+    exit 1
+  fi
+  if [ -z "${AUTH_URL:-}" ]; then
+    echo "warning: AUTH_URL is unset; OIDC callbacks may use the in-cluster URL. Set app.appBaseUrl to the public origin." >&2
+  fi
+fi
+
 echo "Running prisma migrate deploy..."
-if [ -x ./node_modules/.bin/prisma ]; then
-  ./node_modules/.bin/prisma migrate deploy
-elif [ -f ./node_modules/prisma/build/index.js ]; then
+if [ -f ./node_modules/prisma/build/index.js ]; then
   node ./node_modules/prisma/build/index.js migrate deploy
 else
-  echo "error: prisma CLI not found in image dist" >&2
+  echo "error: prisma CLI not found in image" >&2
   exit 1
 fi
 

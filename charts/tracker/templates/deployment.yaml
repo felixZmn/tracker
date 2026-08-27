@@ -67,11 +67,9 @@ spec:
                   name: {{ .Values.app.existingSecret | quote }}
                   key: auth-oidc-client-secret
             {{- end }}
-            {{- if .Values.app.authUrl }}
-            - name: AUTH_URL
-              value: {{ .Values.app.authUrl | quote }}
-            {{- end }}
             {{- if .Values.app.appBaseUrl }}
+            - name: AUTH_URL
+              value: {{ .Values.app.appBaseUrl | quote }}
             - name: APP_BASE_URL
               value: {{ .Values.app.appBaseUrl | quote }}
             - name: NEXT_PUBLIC_APP_URL

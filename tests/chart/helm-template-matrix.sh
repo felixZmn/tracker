@@ -83,4 +83,13 @@ fi
 grep -qi 'externalDatabase.existingSecret' "${OUT}/extdb-bad.err" || fail "missing-secret error message missing"
 pass "external DB missing secret rejected"
 
+echo "==> AUTH_URL is set from appBaseUrl"
+helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  --set app.appBaseUrl=https://tracker.example.com >"${OUT}/authurl.yaml"
+grep -q 'name: AUTH_URL' "${OUT}/authurl.yaml" || fail "missing AUTH_URL"
+grep -q 'value: "https://tracker.example.com"' "${OUT}/authurl.yaml" || fail "AUTH_URL should equal appBaseUrl"
+grep -q 'name: APP_BASE_URL' "${OUT}/authurl.yaml" || fail "missing APP_BASE_URL"
+pass "AUTH_URL from appBaseUrl"
+
 echo "All helm template matrix checks passed."

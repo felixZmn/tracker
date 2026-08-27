@@ -20,7 +20,7 @@ CHART_NAME: {{ include "tracker.fullname" . }}
 
 2. Secrets:
   - Provide AUTH_SECRET and AUTH_OIDC_CLIENT_SECRET via app.existingSecret (keys: auth-secret, auth-oidc-client-secret).
-  - Set app.authUrl, app.appBaseUrl, app.oidc.issuer, app.oidc.clientId in values.
+  - Set app.appBaseUrl, app.oidc.issuer, app.oidc.clientId in values.
 {{- if .Values.postgresql.enabled }}
   - Bundled PostgreSQL is enabled with durable PVC by default.
   - Set postgresql.auth.password (or postgresql.auth.existingSecret) at install time — do not commit real passwords.

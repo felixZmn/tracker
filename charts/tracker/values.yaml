@@ -3,7 +3,7 @@
 
 image:
   registry: ghcr.io
-  repository: OWNER/tracker
+  repository: felixzmn/tracker
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -66,7 +66,7 @@ externalDatabase:
 
 app:
   existingSecret: ""
-  authUrl: ""
+  # Public origin of this app (Auth.js AUTH_URL, invite links). Example: https://tracker.example.com
   appBaseUrl: ""
   oidc:
     issuer: ""

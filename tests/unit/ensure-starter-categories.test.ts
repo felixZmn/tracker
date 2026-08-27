@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/src/server/db/prisma";
 import { upsertUserOnLogin } from "@/src/server/services/user-service";
 import { setUserCurrency } from "@/src/server/services/currency-service";
