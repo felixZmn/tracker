@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Run the real container entrypoint twice against a CNPG-like Postgres
-# (role-named empty schema + search_path=tracker). First start must apply
-# migrations; second start must succeed as a no-op (schema=public pin).
+# Fresh CNPG-like Postgres from empty: role-owned schema, NO CREATE on public.
+# First start must migrate into the role schema; second start must be a no-op.
 set -euo pipefail
 
 IMAGE="${1:-tracker:ci}"
 NETWORK="tracker-ep-net-$$"
 PG_NAME="tracker-ep-pg-$$"
 APP_NAME="tracker-ep-app-$$"
-DB_NAME="tracker_cnpg_test"
+DB_NAME="tracker"
 PG_USER="tracker"
 PG_PASS="tracker"
 
@@ -36,17 +35,19 @@ for _ in $(seq 1 30); do
 done
 docker exec "$PG_NAME" pg_isready -U "$PG_USER" -d "$DB_NAME" >/dev/null
 
-# CNPG-like layout: empty role schema first on search_path; tables live in public.
+# Match CloudNativePG: role schema exists, public has no CREATE for the app role.
 docker exec "$PG_NAME" psql -U "$PG_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "
-CREATE SCHEMA IF NOT EXISTS tracker AUTHORIZATION ${PG_USER};
-ALTER ROLE ${PG_USER} IN DATABASE ${DB_NAME} SET search_path TO tracker;
-ALTER DATABASE ${DB_NAME} SET search_path TO tracker;
+CREATE SCHEMA IF NOT EXISTS ${PG_USER} AUTHORIZATION ${PG_USER};
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM ${PG_USER};
+ALTER ROLE ${PG_USER} IN DATABASE ${DB_NAME} SET search_path TO ${PG_USER};
+ALTER DATABASE ${DB_NAME} SET search_path TO ${PG_USER};
 "
 
-# Stub server.js so entrypoint exits after migrate instead of hosting forever.
 STUB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tracker-ep-stub.XXXXXX")"
 printf 'console.log("STUB_SERVER_OK");\n' >"$STUB_DIR/server.js"
 
+# CNPG-style URI: no schema= query param (operator-managed secret).
 AUTH_ENV=(
   -e NODE_ENV=production
   -e AUTH_SECRET=test-secret-not-a-placeholder-value-at-least-32-chars
@@ -64,18 +65,27 @@ run_entrypoint() {
     "$IMAGE"
 }
 
-echo "=== entrypoint start #1 (empty DB) ==="
+echo "=== entrypoint start #1 (fresh CNPG-like, no CREATE on public) ==="
 first="$(run_entrypoint)"
 printf '%s\n' "$first"
+echo "$first" | grep -q 'Prisma schema: tracker'
 echo "$first" | grep -Eq 'Applying migration|All migrations have been successfully applied'
 echo "$first" | grep -q 'STUB_SERVER_OK'
+! echo "$first" | grep -q 'permission denied'
 ! echo "$first" | grep -q 'already exists'
+
+# Tables must live in role schema, not public.
+tables="$(docker exec "$PG_NAME" psql -U "$PG_USER" -d "$DB_NAME" -Atc \
+  "SELECT n.nspname||'.'||c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relname='_prisma_migrations'")"
+echo "migrations table: $tables"
+echo "$tables" | grep -q '^tracker\._prisma_migrations$'
 
 echo "=== entrypoint start #2 (restart) ==="
 second="$(run_entrypoint)"
 printf '%s\n' "$second"
 echo "$second" | grep -q 'No pending migrations to apply'
 echo "$second" | grep -q 'STUB_SERVER_OK'
+! echo "$second" | grep -q 'permission denied'
 ! echo "$second" | grep -q 'already exists'
 ! echo "$second" | grep -q 'Invariant violation'
 

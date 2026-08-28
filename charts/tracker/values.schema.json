@@ -25,7 +25,22 @@
       "type": "object",
       "properties": {
         "existingSecret": { "type": "string" },
-        "existingSecretKey": { "type": "string" }
+        "existingSecretKey": { "type": "string" },
+        "schema": { "type": "string" }
+      }
+    },
+    "app": {
+      "type": "object",
+      "properties": {
+        "existingSecret": { "type": "string" },
+        "appBaseUrl": { "type": "string" },
+        "oidc": {
+          "type": "object",
+          "properties": {
+            "issuer": { "type": "string" },
+            "clientId": { "type": "string" }
+          }
+        }
       }
     }
   },

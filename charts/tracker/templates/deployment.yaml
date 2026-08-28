@@ -1,5 +1,6 @@
 {{- include "tracker.validateExposure" . }}
 {{- include "tracker.validateDatabase" . }}
+{{- include "tracker.validateAuth" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -54,6 +55,10 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.externalDatabase.existingSecret | quote }}
                   key: {{ .Values.externalDatabase.existingSecretKey | quote }}
+            {{- if .Values.externalDatabase.schema }}
+            - name: PRISMA_SCHEMA_NAME
+              value: {{ .Values.externalDatabase.schema | quote }}
+            {{- end }}
             {{- end }}
             {{- if .Values.app.existingSecret }}
             - name: AUTH_SECRET

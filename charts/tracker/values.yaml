@@ -63,6 +63,8 @@ externalDatabase:
   port: 5432
   user: tracker
   database: tracker
+  # Prisma schema name. Empty = DB role name from DATABASE_URL (CNPG/Crunchy auto-user-schema compatible).
+  schema: ""
 
 app:
   existingSecret: ""

@@ -65,6 +65,7 @@ externalDatabase:
   port: 5432
   user: tracker
   database: tracker
+  schema: ""                          # empty = Prisma uses DB role name (CNPG)
 
 # Application env — secrets via existingSecret preferred
 app:

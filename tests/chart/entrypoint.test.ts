@@ -8,14 +8,17 @@ const entrypoint = readFileSync(
 );
 
 describe("container entrypoint", () => {
-  it("pins schema=public, runs migrate deploy, then starts the server", () => {
-    expect(entrypoint).toMatch(/append_query_param schema public/);
+  it("pins Prisma to the DB role schema (CNPG), migrates, then starts", () => {
+    expect(entrypoint).toMatch(/PRISMA_SCHEMA_NAME/);
+    expect(entrypoint).toMatch(/database_role/);
+    expect(entrypoint).toMatch(/append_query_param schema/);
+    expect(entrypoint).toMatch(/CREATE SCHEMA IF NOT EXISTS/);
     expect(entrypoint).toMatch(
       /node \.\/node_modules\/prisma\/build\/index\.js migrate deploy/,
     );
     expect(entrypoint).toMatch(/exec node server\.js/);
+    expect(entrypoint).not.toMatch(/append_query_param schema public/);
     expect(entrypoint).not.toMatch(/migrations-applied/);
-    expect(entrypoint).not.toMatch(/already exists/);
   });
 
   it("fails closed in production when auth secrets are missing", () => {

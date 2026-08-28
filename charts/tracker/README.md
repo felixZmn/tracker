@@ -59,6 +59,43 @@ For bundled Postgres, set `postgresql.auth.password` at install time (or `postgr
 
 For external DB: `postgresql.enabled=false` and `externalDatabase.existingSecret` with key `database-url` (full `DATABASE_URL`).
 
+### Crunchy Postgres Operator
+
+For a Crunchy `PostgresCluster` that enables
+`postgres-operator.crunchydata.com/autoCreateUserSchema: "true"`, the app
+uses the role-owned schema automatically (for example, role `tracker` uses
+schema `tracker`). Configure the generated application-user secret directly;
+Crunchy's connection-string key is `uri`, not this chart's generic
+`database-url` default:
+
+```yaml
+postgresql:
+  enabled: false
+externalDatabase:
+  existingSecret: tracker-pguser-tracker
+  existingSecretKey: uri
+  # Omit schema when autoCreateUserSchema provisions the role schema.
+app:
+  existingSecret: tracker-app
+  appBaseUrl: https://tracker.example.com
+  oidc:
+    issuer: https://idp.example.com/application/o/tracker/
+    clientId: tracker
+```
+
+The PostgreSQL secret must be in the Tracker release namespace. Use Crunchy's
+direct `uri` for migrations, not a PgBouncer URI. If the cluster uses another
+schema layout, set `externalDatabase.schema` explicitly and provision that
+schema with `CREATE` privileges for the application role.
+
+The app secret must contain `auth-secret` and `auth-oidc-client-secret`.
+`app.appBaseUrl` must be the public HTTPS origin; register
+`https://tracker.example.com/api/auth/callback/oidc` with the IdP.
+
+**CloudNativePG / Postgres 15+:** the same role-schema behavior works where
+the role owns its schema. Override with `externalDatabase.schema` only if the
+cluster uses a different schema name.
+
 ## Switching database modes
 
 Switching bundled ↔ external does **not** auto-migrate data. Back up and restore manually.

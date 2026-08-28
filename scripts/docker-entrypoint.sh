@@ -12,26 +12,6 @@ uri_encode() {
   fi
 }
 
-# Build DATABASE_URL from discrete Postgres parts when not provided (bundled DB).
-if [ -z "${DATABASE_URL:-}" ] && [ -n "${POSTGRES_PASSWORD:-}" ]; then
-  POSTGRES_USER="${POSTGRES_USER:-tracker}"
-  POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
-  POSTGRES_PORT="${POSTGRES_PORT:-5432}"
-  POSTGRES_DB="${POSTGRES_DB:-tracker}"
-  ENC_USER="$(uri_encode "$POSTGRES_USER")"
-  ENC_PASS="$(uri_encode "$POSTGRES_PASSWORD")"
-  ENC_DB="$(uri_encode "$POSTGRES_DB")"
-  export DATABASE_URL="postgresql://${ENC_USER}:${ENC_PASS}@${POSTGRES_HOST}:${POSTGRES_PORT}/${ENC_DB}?schema=public"
-fi
-
-if [ -z "${DATABASE_URL:-}" ]; then
-  echo "error: DATABASE_URL is not set" >&2
-  exit 1
-fi
-
-# Prisma migrate reads the `schema` query param. CNPG role URIs usually omit
-# it; without the pin, migrate lists the empty user-named schema and fails
-# when creating the migrations table that already lives in public.
 append_query_param() {
   key="$1"
   value="$2"
@@ -44,7 +24,49 @@ append_query_param() {
   esac
 }
 
-append_query_param schema public
+# Role name from a Postgres URI (CNPG app schemas are named after the role).
+database_role() {
+  DATABASE_URL="$1" node -e '
+    const raw = process.env.DATABASE_URL || "";
+    try {
+      const u = new URL(raw.replace(/^postgres(ql)?:/i, "http:"));
+      if (!u.username) process.exit(1);
+      process.stdout.write(decodeURIComponent(u.username));
+    } catch {
+      process.exit(1);
+    }
+  '
+}
+
+# Build DATABASE_URL from discrete Postgres parts when not provided (bundled DB).
+if [ -z "${DATABASE_URL:-}" ] && [ -n "${POSTGRES_PASSWORD:-}" ]; then
+  POSTGRES_USER="${POSTGRES_USER:-tracker}"
+  POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
+  POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+  POSTGRES_DB="${POSTGRES_DB:-tracker}"
+  ENC_USER="$(uri_encode "$POSTGRES_USER")"
+  ENC_PASS="$(uri_encode "$POSTGRES_PASSWORD")"
+  ENC_DB="$(uri_encode "$POSTGRES_DB")"
+  export DATABASE_URL="postgresql://${ENC_USER}:${ENC_PASS}@${POSTGRES_HOST}:${POSTGRES_PORT}/${ENC_DB}"
+fi
+
+if [ -z "${DATABASE_URL:-}" ]; then
+  echo "error: DATABASE_URL is not set" >&2
+  exit 1
+fi
+
+# Pin Prisma to the role-owned schema (CNPG: role "tracker" → schema "tracker").
+# Forcing schema=public breaks fresh CNPG installs: the role cannot CREATE on public.
+if [ -n "${PRISMA_SCHEMA_NAME:-}" ]; then
+  PRISMA_SCHEMA="$PRISMA_SCHEMA_NAME"
+elif [ -n "${POSTGRES_USER:-}" ]; then
+  PRISMA_SCHEMA="$POSTGRES_USER"
+else
+  PRISMA_SCHEMA="$(database_role "$DATABASE_URL" || true)"
+fi
+if [ -z "${PRISMA_SCHEMA:-}" ]; then
+  PRISMA_SCHEMA="public"
+fi
 
 if [ "${NODE_ENV:-}" = "production" ]; then
   if [ -z "${AUTH_SECRET:-}" ] || [ "${AUTH_SECRET}" = "generate-a-long-random-secret" ] || [ "${AUTH_SECRET}" = "dev-only-change-me" ]; then
@@ -60,13 +82,22 @@ if [ "${NODE_ENV:-}" = "production" ]; then
   fi
 fi
 
-echo "Running prisma migrate deploy..."
-if [ -f ./node_modules/prisma/build/index.js ]; then
-  node ./node_modules/prisma/build/index.js migrate deploy
-else
+if [ ! -f ./node_modules/prisma/build/index.js ]; then
   echo "error: prisma CLI not found in image" >&2
   exit 1
 fi
+
+# Create the app schema before pinning it on DATABASE_URL (CNPG already has it;
+# bundled Postgres may only have public). Use the URL without schema=.
+echo "Ensuring Prisma schema \"${PRISMA_SCHEMA}\" exists..."
+printf 'CREATE SCHEMA IF NOT EXISTS "%s";\n' "$PRISMA_SCHEMA" \
+  | node ./node_modules/prisma/build/index.js db execute --stdin --url "$DATABASE_URL"
+
+append_query_param schema "$PRISMA_SCHEMA"
+echo "Prisma schema: ${PRISMA_SCHEMA}"
+
+echo "Running prisma migrate deploy..."
+node ./node_modules/prisma/build/index.js migrate deploy
 
 echo "Starting Next.js server..."
 exec node server.js

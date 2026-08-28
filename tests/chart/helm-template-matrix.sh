@@ -7,6 +7,12 @@ CHART="${ROOT}/charts/tracker"
 TMPDIR="${TMPDIR:-/tmp}"
 OUT="${TMPDIR}/tracker-helm-matrix-$$"
 mkdir -p "${OUT}"
+AUTH_ARGS=(
+  --set app.existingSecret=tracker-app
+  --set app.appBaseUrl=https://tracker.example.com
+  --set app.oidc.issuer=https://idp.example.com/application/o/tracker/
+  --set app.oidc.clientId=tracker
+)
 
 cleanup() { rm -rf "${OUT}"; }
 trap cleanup EXIT
@@ -19,13 +25,13 @@ elif ! helm dependency update "${CHART}"; then
 fi
 
 echo "==> helm lint"
-helm lint "${CHART}"
+helm lint "${CHART}" --set postgresql.auth.password=testpass "${AUTH_ARGS[@]}"
 
 pass() { echo "OK: $*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 echo "==> defaults (ClusterIP + bundled DB, no Ingress/HTTPRoute)"
-helm template test "${CHART}" --set postgresql.auth.password=testpass >"${OUT}/default.yaml"
+helm template test "${CHART}" --set postgresql.auth.password=testpass "${AUTH_ARGS[@]}" >"${OUT}/default.yaml"
 grep -q 'kind: Deployment' "${OUT}/default.yaml" || fail "missing Deployment"
 grep -q 'kind: Service' "${OUT}/default.yaml" || fail "missing Service"
 grep -q 'type: ClusterIP' "${OUT}/default.yaml" || fail "Service not ClusterIP"
@@ -37,6 +43,7 @@ pass "defaults"
 echo "==> ingress only"
 helm template test "${CHART}" \
   --set postgresql.auth.password=testpass \
+  "${AUTH_ARGS[@]}" \
   --set ingress.enabled=true >"${OUT}/ingress.yaml"
 grep -q 'kind: Ingress' "${OUT}/ingress.yaml" || fail "missing Ingress"
 grep -q 'kind: HTTPRoute' "${OUT}/ingress.yaml" && fail "unexpected HTTPRoute with ingress"
@@ -45,6 +52,7 @@ pass "ingress"
 echo "==> gateway only"
 helm template test "${CHART}" \
   --set postgresql.auth.password=testpass \
+  "${AUTH_ARGS[@]}" \
   --set gateway.enabled=true \
   --set 'gateway.parentRefs[0].name=my-gateway' \
   --set 'gateway.parentRefs[0].namespace=default' >"${OUT}/gateway.yaml"
@@ -55,6 +63,7 @@ pass "gateway"
 echo "==> dual exposure must fail"
 if helm template test "${CHART}" \
   --set postgresql.auth.password=testpass \
+  "${AUTH_ARGS[@]}" \
   --set ingress.enabled=true \
   --set gateway.enabled=true >"${OUT}/dual.yaml" 2>"${OUT}/dual.err"; then
   fail "dual ingress+gateway should have failed"
@@ -67,6 +76,7 @@ pass "dual rejected"
 echo "==> external DB success (no postgresql workload)"
 helm template test "${CHART}" \
   --set postgresql.enabled=false \
+  "${AUTH_ARGS[@]}" \
   --set externalDatabase.existingSecret=tracker-db >"${OUT}/extdb.yaml"
 grep -qi 'bitnami/postgresql\|kind: StatefulSet' "${OUT}/extdb.yaml" && fail "unexpected bundled DB workload"
 # Bitnami may still not appear; ensure no Release-named postgresql primary manifests from subchart
@@ -77,7 +87,8 @@ pass "external DB"
 
 echo "==> external DB missing secret must fail"
 if helm template test "${CHART}" \
-  --set postgresql.enabled=false >"${OUT}/extdb-bad.yaml" 2>"${OUT}/extdb-bad.err"; then
+  --set postgresql.enabled=false \
+  "${AUTH_ARGS[@]}" >"${OUT}/extdb-bad.yaml" 2>"${OUT}/extdb-bad.err"; then
   fail "external DB without secret should have failed"
 fi
 grep -qi 'externalDatabase.existingSecret' "${OUT}/extdb-bad.err" || fail "missing-secret error message missing"
@@ -86,12 +97,44 @@ pass "external DB missing secret rejected"
 echo "==> AUTH_URL is set from appBaseUrl; AUTH_TRUST_HOST always on"
 helm template test "${CHART}" \
   --set postgresql.auth.password=testpass \
-  --set app.appBaseUrl=https://tracker.example.com >"${OUT}/authurl.yaml"
+  "${AUTH_ARGS[@]}" >"${OUT}/authurl.yaml"
 grep -q 'name: AUTH_URL' "${OUT}/authurl.yaml" || fail "missing AUTH_URL"
 grep -q 'value: "https://tracker.example.com"' "${OUT}/authurl.yaml" || fail "AUTH_URL should equal appBaseUrl"
 grep -q 'name: APP_BASE_URL' "${OUT}/authurl.yaml" || fail "missing APP_BASE_URL"
 grep -q 'name: AUTH_TRUST_HOST' "${OUT}/authurl.yaml" || fail "missing AUTH_TRUST_HOST"
 grep -q 'value: "true"' "${OUT}/authurl.yaml" || fail "AUTH_TRUST_HOST should be true"
 pass "AUTH_URL from appBaseUrl"
+
+echo "==> Crunchy PGO direct URI and role schema"
+helm template test "${CHART}" \
+  --set postgresql.enabled=false \
+  --set externalDatabase.existingSecret=tracker-pguser-tracker \
+  --set externalDatabase.existingSecretKey=uri \
+  --set externalDatabase.schema=tracker \
+  "${AUTH_ARGS[@]}" >"${OUT}/crunchy.yaml"
+grep -A4 'name: DATABASE_URL' "${OUT}/crunchy.yaml" | grep -q 'name: "tracker-pguser-tracker"' || fail "Crunchy DB secret missing"
+grep -A4 'name: DATABASE_URL' "${OUT}/crunchy.yaml" | grep -q 'key: "uri"' || fail "Crunchy DB URI key missing"
+grep -q 'name: PRISMA_SCHEMA_NAME' "${OUT}/crunchy.yaml" || fail "Crunchy schema override missing"
+grep -q 'value: "tracker"' "${OUT}/crunchy.yaml" || fail "Crunchy schema value missing"
+pass "Crunchy PGO"
+
+echo "==> incomplete auth must fail"
+if helm template test "${CHART}" --set postgresql.auth.password=testpass >"${OUT}/auth-bad.yaml" 2>"${OUT}/auth-bad.err"; then
+  fail "missing auth configuration should have failed"
+fi
+grep -qi 'app.existingSecret' "${OUT}/auth-bad.err" || fail "missing auth error message missing"
+pass "incomplete auth rejected"
+
+echo "==> HTTP app base URL must fail"
+if helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  --set app.existingSecret=tracker-app \
+  --set app.appBaseUrl=http://tracker.example.com \
+  --set app.oidc.issuer=https://idp.example.com/application/o/tracker/ \
+  --set app.oidc.clientId=tracker >"${OUT}/auth-http.yaml" 2>"${OUT}/auth-http.err"; then
+  fail "HTTP app base URL should have failed"
+fi
+grep -qi 'app.appBaseUrl' "${OUT}/auth-http.err" || fail "invalid app base URL error message missing"
+pass "HTTP app base URL rejected"
 
 echo "All helm template matrix checks passed."

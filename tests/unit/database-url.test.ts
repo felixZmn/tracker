@@ -1,25 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { withPublicSchema } from "@/src/server/db/database-url";
+import {
+  databaseRole,
+  withPrismaSchema,
+} from "@/src/server/db/database-url";
 
-describe("withPublicSchema", () => {
-  it("appends schema=public when missing", () => {
-    expect(withPublicSchema("postgresql://u:p@h:5432/db")).toBe(
-      "postgresql://u:p@h:5432/db?schema=public",
+describe("databaseRole", () => {
+  it("reads the role from a postgres URI", () => {
+    expect(databaseRole("postgresql://tracker:pass@host:5432/tracker")).toBe(
+      "tracker",
     );
   });
 
-  it("appends with & when other query params exist", () => {
+  it("decodes percent-encoded userinfo", () => {
     expect(
-      withPublicSchema(
-        "postgresql://u:p@h:5432/db?options=-csearch_path%3Dpublic",
-      ),
-    ).toBe(
-      "postgresql://u:p@h:5432/db?options=-csearch_path%3Dpublic&schema=public",
+      databaseRole("postgresql://app%2Duser:p%40ss@host:5432/db"),
+    ).toBe("app-user");
+  });
+});
+
+describe("withPrismaSchema", () => {
+  it("appends schema=<role> when missing", () => {
+    expect(withPrismaSchema("postgresql://tracker:p@h:5432/db")).toBe(
+      "postgresql://tracker:p@h:5432/db?schema=tracker",
+    );
+  });
+
+  it("honors an explicit schema override", () => {
+    expect(withPrismaSchema("postgresql://tracker:p@h:5432/db", "custom")).toBe(
+      "postgresql://tracker:p@h:5432/db?schema=custom",
     );
   });
 
   it("leaves an existing schema= param alone", () => {
-    const url = "postgresql://u:p@h:5432/db?schema=public";
-    expect(withPublicSchema(url)).toBe(url);
+    const url = "postgresql://tracker:p@h:5432/db?schema=public";
+    expect(withPrismaSchema(url)).toBe(url);
   });
 });

@@ -75,7 +75,7 @@ kubectl -n tracker port-forward svc/tracker 3000:3000
 | Topic | Where |
 |-------|--------|
 | Chart values & exposure (Ingress / Gateway API) | `charts/tracker/README.md` |
-| External vs bundled PostgreSQL | `charts/tracker/README.md` |
+| External, bundled, and Crunchy PostgreSQL | `charts/tracker/README.md` |
 | Validation matrix | `specs/006-helm-k8s-deploy/quickstart.md` |
 | OCI / Renovate contracts | `specs/006-helm-k8s-deploy/contracts/` |
 

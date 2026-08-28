@@ -108,3 +108,22 @@ Fail when external DB required but missing
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/*
+Fail early when the production container would otherwise CrashLoop on missing
+OIDC configuration. Secrets stay external; Helm can validate only their name.
+*/}}
+{{- define "tracker.validateAuth" -}}
+{{- if not .Values.app.existingSecret }}
+{{- fail "app.existingSecret is required for AUTH_SECRET and AUTH_OIDC_CLIENT_SECRET" }}
+{{- end }}
+{{- if not (regexMatch "^https://[^/?#]+$" .Values.app.appBaseUrl) }}
+{{- fail "app.appBaseUrl must be an HTTPS public origin" }}
+{{- end }}
+{{- if not .Values.app.oidc.issuer }}
+{{- fail "app.oidc.issuer is required for OIDC login" }}
+{{- end }}
+{{- if not .Values.app.oidc.clientId }}
+{{- fail "app.oidc.clientId is required for OIDC login" }}
+{{- end }}
+{{- end }}
