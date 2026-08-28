@@ -30,5 +30,10 @@ describe("auth hardening layout", () => {
     const page = source("app/(auth)/sign-in/page.tsx");
     expect(page).toContain("safeCallbackUrl");
     expect(page).toContain('redirectTo: callbackUrl');
+    expect(page).toContain('role="alert"');
+    expect(page).not.toContain("DATABASE_URL");
+    expect(page).not.toContain("schema=public");
+    expect(page).not.toContain("AUTH_TRUST_HOST");
+    expect(page).not.toContain("pod logs");
   });
 });

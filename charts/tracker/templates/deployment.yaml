@@ -67,6 +67,9 @@ spec:
                   name: {{ .Values.app.existingSecret | quote }}
                   key: auth-oidc-client-secret
             {{- end }}
+            # Trust X-Forwarded-* from Gateway/Ingress so Auth.js builds https callbacks/cookies.
+            - name: AUTH_TRUST_HOST
+              value: "true"
             {{- if .Values.app.appBaseUrl }}
             - name: AUTH_URL
               value: {{ .Values.app.appBaseUrl | quote }}

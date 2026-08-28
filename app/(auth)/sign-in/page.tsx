@@ -3,14 +3,39 @@ import { signIn, signOut, auth } from "@/src/server/auth/auth";
 import { requireUser, AuthError } from "@/src/server/auth/session";
 import { safeCallbackUrl } from "@/src/lib/safe-redirect";
 
-type SearchParams = Promise<{ callbackUrl?: string }>;
+type SearchParams = Promise<{ callbackUrl?: string; error?: string }>;
+
+function signInErrorMessage(code: string | undefined): string | null {
+  switch (code) {
+    case "UpsertUser":
+    case "AccountLink":
+    case "SessionRequired":
+    case "OAuthCallback":
+    case "Callback":
+      return "Sign-in could not be completed. Please try again. If it keeps failing, contact your administrator.";
+    default:
+      return code
+        ? "Sign-in could not be completed. Please try again."
+        : null;
+  }
+}
 
 export default async function SignInPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
+  const params = await searchParams;
   const session = await auth();
+
+  // Broken JWT (IdP ok, DB link failed): clear it and show a real error.
+  if (session?.error === "UpsertUser") {
+    await signOut({ redirect: false });
+    redirect(
+      `/sign-in?error=UpsertUser${params.callbackUrl ? `&callbackUrl=${encodeURIComponent(safeCallbackUrl(params.callbackUrl))}` : ""}`,
+    );
+  }
+
   if (session?.user) {
     try {
       await requireUser();
@@ -18,14 +43,15 @@ export default async function SignInPage({
     } catch (err) {
       if (err instanceof AuthError) {
         await signOut({ redirect: false });
+        redirect("/sign-in?error=AccountLink");
       } else {
         throw err;
       }
     }
   }
 
-  const params = await searchParams;
   const callbackUrl = safeCallbackUrl(params.callbackUrl);
+  const errorMessage = signInErrorMessage(params.error);
 
   return (
     <main className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-16">
@@ -47,6 +73,15 @@ export default async function SignInPage({
         Continue with your organization&apos;s OIDC identity provider. Password
         login is not available.
       </p>
+
+      {errorMessage ? (
+        <p
+          role="alert"
+          className="mt-6 rounded-soft border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          {errorMessage}
+        </p>
+      ) : null}
 
       <form
         className="mt-8"

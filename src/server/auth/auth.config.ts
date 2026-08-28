@@ -7,6 +7,10 @@ import { resolveAuthEnv } from "@/src/server/auth/env";
  */
 const authEnv = resolveAuthEnv();
 const oidcIssuer = authEnv.oidcIssuer;
+const authUrl = process.env.AUTH_URL?.trim() ?? "";
+const useSecureCookies =
+  authUrl.startsWith("https://") ||
+  (process.env.NODE_ENV === "production" && !authUrl.startsWith("http://"));
 
 export const authConfig = {
   providers: [
@@ -45,6 +49,7 @@ export const authConfig = {
     },
   },
   trustHost: true,
+  useSecureCookies,
 } satisfies NextAuthConfig;
 
 export { oidcIssuer };

@@ -7,6 +7,7 @@ declare module "next-auth" {
   }
 
   interface Session {
+    error?: "UpsertUser";
     user?: {
       id?: string;
       oidcSubject?: string;

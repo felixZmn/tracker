@@ -10,8 +10,12 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
+  if (session?.error === "UpsertUser") {
+    await signOut({ redirect: false });
+    redirect("/sign-in?error=UpsertUser");
+  }
   if (!session?.user) {
-    redirect("/sign-in");
+    redirect("/sign-in?error=SessionRequired");
   }
 
   let displayName = session.user.name ?? null;
@@ -25,7 +29,7 @@ export default async function AppLayout({
     if (err instanceof AuthError) {
       // Clear zombie JWT (e.g. after DB wipe) so /sign-in does not bounce back.
       await signOut({ redirect: false });
-      redirect("/sign-in");
+      redirect("/sign-in?error=AccountLink");
     }
     throw err;
   }

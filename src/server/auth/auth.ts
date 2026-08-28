@@ -1,5 +1,5 @@
 import NextAuth from "next-auth";
-import { authConfig, oidcIssuer } from "@/src/server/auth/auth.config";
+import { authConfig } from "@/src/server/auth/auth.config";
 import { resolveAuthEnv } from "@/src/server/auth/env";
 import { upsertUserOnLogin } from "@/src/server/services/user-service";
 
@@ -19,7 +19,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.callbacks,
     async jwt({ token, account, profile }) {
       if (account?.provider === "oidc" && profile?.sub) {
-        token.oidcSubject = `${oidcIssuer}|${profile.sub}`;
+        // Prefer live env so issuer matches the running pod (not a build-time placeholder).
+        const issuer =
+          process.env.AUTH_OIDC_ISSUER?.trim() || authEnv.oidcIssuer;
+        token.oidcSubject = `${issuer}|${profile.sub}`;
         const email =
           typeof profile.email === "string" ? profile.email : undefined;
         const displayName =
@@ -59,9 +62,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     async session({ session, token }) {
+      if (token.error === "UpsertUser") {
+        return { ...session, user: undefined, error: "UpsertUser" };
+      }
+
       // Only treat the session as signed-in when a DB user was linked.
       if (
-        token.error === "UpsertUser" ||
         typeof token.userId !== "string" ||
         typeof token.oidcSubject !== "string" ||
         !token.oidcSubject
