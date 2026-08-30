@@ -96,6 +96,29 @@ The app secret must contain `auth-secret` and `auth-oidc-client-secret`.
 the role owns its schema. Override with `externalDatabase.schema` only if the
 cluster uses a different schema name.
 
+## Recurring scheduler
+
+The chart enables a daily recurring-generation CronJob by default. It calls an
+in-cluster-only endpoint protected by `SCHEDULER_SECRET`; it is not an
+application login or browser-facing secret.
+
+When no scheduler secret is configured, the chart creates
+`<release>-tracker-scheduler` with a random token on the first install or
+upgrade. Later upgrades reuse the existing Kubernetes Secret, so the token does
+not rotate. No scheduler values are required for an upgrade from 1.0.x.
+
+To manage the token outside Helm, create a Secret with a `scheduler-secret` key
+and set:
+
+```yaml
+recurringScheduler:
+  existingSecret: tracker-scheduler
+  secretKey: scheduler-secret
+```
+
+Set `recurringScheduler.enabled=false` to disable the CronJob. The application
+remains available, but recurring rules will not generate automatically.
+
 ## Switching database modes
 
 Switching bundled ↔ external does **not** auto-migrate data. Back up and restore manually.
@@ -109,3 +132,10 @@ See [helm-values.yaml](../../specs/006-helm-k8s-deploy/contracts/helm-values.yam
 ```bash
 helm upgrade tracker oci://ghcr.io/<owner>/charts/tracker --version NEW -n tracker -f my-values.yaml
 ```
+
+### Upgrade from 1.0.x
+
+Upgrade to chart 1.1.1 or later with your existing values. The scheduler Secret
+and CronJob are created automatically. Pin `image.tag` to the compatible
+application image version; use `recurringScheduler.enabled=false` only when you
+intentionally do not want automatic recurring generation.

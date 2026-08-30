@@ -26,16 +26,6 @@ function helmTemplate(extraArgs: string[] = []): string {
   );
 }
 
-function helmTemplateExpectFail(extraArgs: string[]): string {
-  try {
-    helmTemplate(extraArgs);
-    throw new Error("expected helm template to fail");
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return message;
-  }
-}
-
 describe("recurring scheduler Helm chart", () => {
   it("renders CronJob with default schedule when enabled with inline secret", () => {
     const out = helmTemplate([
@@ -55,14 +45,23 @@ describe("recurring scheduler Helm chart", () => {
     expect(out).toContain("name: SCHEDULER_SECRET");
   });
 
-  it("fails when enabled without a secret source", () => {
-    const err = helmTemplateExpectFail([
+  it("auto-provisions a secret when enabled without one", () => {
+    const out = helmTemplate([
       "--set",
       "recurringScheduler.enabled=true",
     ]);
-    expect(err).toMatch(
-      /recurringScheduler\.enabled=true requires|recurringScheduler\/existingSecret|recurringScheduler\/secret/,
-    );
+
+    expect(out).toContain("kind: Secret");
+    expect(out).toContain("name: test-tracker-scheduler");
+    expect(out).toContain("kind: CronJob");
+    expect(out).toContain("name: SCHEDULER_SECRET");
+  });
+
+  it("enables the scheduler by default", () => {
+    const out = helmTemplate();
+
+    expect(out).toContain("kind: CronJob");
+    expect(out).toContain("name: test-tracker-scheduler");
   });
 
   it("does not render CronJob when disabled", () => {

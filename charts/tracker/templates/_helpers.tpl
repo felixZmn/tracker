@@ -129,12 +129,12 @@ OIDC configuration. Secrets stay external; Helm can validate only their name.
 {{- end }}
 
 {{/*
-Scheduler secret name (inline create or external reference)
+Scheduler secret name (generated, inline, or external reference)
 */}}
 {{- define "tracker.schedulerSecretName" -}}
 {{- if .Values.recurringScheduler.existingSecret }}
 {{- .Values.recurringScheduler.existingSecret }}
-{{- else if .Values.recurringScheduler.secret.create }}
+{{- else if .Values.recurringScheduler.enabled }}
 {{- printf "%s-scheduler" (include "tracker.fullname" .) }}
 {{- else }}
 {{- "" }}
@@ -142,10 +142,10 @@ Scheduler secret name (inline create or external reference)
 {{- end }}
 
 {{/*
-True when a scheduler secret source is configured
+True when the scheduler needs a secret
 */}}
 {{- define "tracker.schedulerSecretConfigured" -}}
-{{- if or .Values.recurringScheduler.existingSecret (and .Values.recurringScheduler.secret.create .Values.recurringScheduler.secret.value) }}
+{{- if .Values.recurringScheduler.enabled }}
 {{- true }}
 {{- else }}
 {{- false }}
@@ -153,12 +153,8 @@ True when a scheduler secret source is configured
 {{- end }}
 
 {{/*
-Fail when scheduler enabled without secret source
+Kept as a no-op compatibility helper. The scheduler secret is auto-provisioned
+when no external or inline secret is configured.
 */}}
 {{- define "tracker.validateScheduler" -}}
-{{- if .Values.recurringScheduler.enabled }}
-{{- if not (include "tracker.schedulerSecretConfigured" .) }}
-{{- fail "recurringScheduler.enabled=true requires recurringScheduler.existingSecret or recurringScheduler.secret.create=true with non-empty secret.value" }}
-{{- end }}
-{{- end }}
 {{- end }}

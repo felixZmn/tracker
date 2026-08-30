@@ -114,48 +114,6 @@
         },
         "required": ["externalDatabase"]
       }
-    },
-    {
-      "if": {
-        "properties": {
-          "recurringScheduler": {
-            "properties": { "enabled": { "const": true } },
-            "required": ["enabled"]
-          }
-        },
-        "required": ["recurringScheduler"]
-      },
-      "then": {
-        "anyOf": [
-          {
-            "properties": {
-              "recurringScheduler": {
-                "properties": {
-                  "existingSecret": { "type": "string", "minLength": 1 }
-                },
-                "required": ["existingSecret"]
-              }
-            }
-          },
-          {
-            "properties": {
-              "recurringScheduler": {
-                "properties": {
-                  "secret": {
-                    "type": "object",
-                    "required": ["create", "value"],
-                    "properties": {
-                      "create": { "const": true },
-                      "value": { "type": "string", "minLength": 1 }
-                    }
-                  }
-                },
-                "required": ["secret"]
-              }
-            }
-          }
-        ]
-      }
     }
   ]
 }

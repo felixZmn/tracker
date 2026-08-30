@@ -89,7 +89,7 @@ tolerations: []
 affinity: {}
 
 recurringScheduler:
-  enabled: false
+  enabled: true
   schedule: "0 5 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
@@ -99,4 +99,5 @@ recurringScheduler:
   secretKey: scheduler-secret
   secret:
     create: false
+    # Empty auto-provisions and preserves a generated secret for this release.
     value: ""

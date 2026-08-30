@@ -17,7 +17,8 @@ recurringScheduler:
   existingSecret: ""               # prefer pre-created secret name
   secretKey: scheduler-secret      # key within existingSecret
 
-  # Optional inline secret creation for dev/minimal installs (no real secret in git)
+  # Optional explicit scheduler secret (never commit a production value).
+  # Empty auto-provisions a random release-scoped secret on first install/upgrade.
   secret:
     create: false
     value: ""                      # set at install: --set recurringScheduler.secret.value=...
@@ -30,7 +31,7 @@ recurringScheduler:
 
 | Rule | Error when violated |
 |------|---------------------|
-| `recurringScheduler.enabled=true` and no secret source | Install/template MUST fail unless `existingSecret` is set OR `secret.create=true` with non-empty `value` |
+| `recurringScheduler.enabled=true` and no secret source | Chart creates `<release>-tracker-scheduler` with a random token, then reuses it on future upgrades |
 | `schedule` | Must be valid CronJob cron string |
 | `concurrencyPolicy` | One of `Allow`, `Forbid`, `Replace` |
 
@@ -45,6 +46,6 @@ recurringScheduler:
 
 | Name | Set on | Source |
 |------|--------|--------|
-| `SCHEDULER_SECRET` | App Deployment + CronJob Job pod | `recurringScheduler.existingSecret` / generated secret |
+| `SCHEDULER_SECRET` | App Deployment + CronJob Job pod | `recurringScheduler.existingSecret` / explicit `secret.value` / generated secret |
 
 When `recurringScheduler.enabled=false`, operators MAY still set `SCHEDULER_SECRET` manually for dev `curl` / `pnpm recurring:run` documentation.

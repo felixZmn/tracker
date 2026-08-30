@@ -54,15 +54,10 @@ pnpm dev
 
 ## Recurring scheduler (Kubernetes)
 
-Daily generation runs via a Helm CronJob calling `POST /api/internal/recurring/run-all` with bearer auth.
-
-```bash
-helm upgrade --install tracker charts/tracker \
-  --set recurringScheduler.enabled=true \
-  --set recurringScheduler.secret.create=true \
-  --set recurringScheduler.secret.value="$(openssl rand -hex 32)" \
-  # ... plus app.existingSecret, app.appBaseUrl, OIDC, DB values
-```
+The Helm chart enables daily recurring generation by default and auto-provisions
+a release-scoped scheduler Secret when one is not supplied. See
+[`charts/tracker/README.md`](charts/tracker/README.md#recurring-scheduler) for
+production configuration and upgrade details.
 
 Local manual run (dev server on port 3000):
 

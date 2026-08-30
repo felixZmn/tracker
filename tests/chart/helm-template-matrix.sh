@@ -150,14 +150,14 @@ grep -q '0 5 \* \* \*' "${OUT}/scheduler.yaml" || fail "missing default schedule
 grep -q 'SCHEDULER_SECRET' "${OUT}/scheduler.yaml" || fail "missing SCHEDULER_SECRET env"
 pass "recurring scheduler"
 
-echo "==> recurring scheduler enabled without secret must fail"
-if helm template test "${CHART}" \
+echo "==> recurring scheduler enabled without secret auto-provisions one"
+helm template test "${CHART}" \
   --set postgresql.auth.password=testpass \
   "${AUTH_ARGS[@]}" \
-  --set recurringScheduler.enabled=true >"${OUT}/scheduler-bad.yaml" 2>"${OUT}/scheduler-bad.err"; then
-  fail "scheduler enabled without secret should have failed"
-fi
-grep -qiE 'recurringScheduler\.enabled=true requires|recurringScheduler/existingSecret|recurringScheduler/secret' "${OUT}/scheduler-bad.err" || fail "scheduler secret validation message missing"
-pass "scheduler missing secret rejected"
+  --set recurringScheduler.enabled=true >"${OUT}/scheduler-auto.yaml"
+grep -q 'kind: Secret' "${OUT}/scheduler-auto.yaml" || fail "missing generated scheduler Secret"
+grep -q 'name: test-tracker-scheduler' "${OUT}/scheduler-auto.yaml" || fail "missing generated scheduler Secret name"
+grep -q 'kind: CronJob' "${OUT}/scheduler-auto.yaml" || fail "missing CronJob with auto-provisioned secret"
+pass "scheduler secret auto-provisioned"
 
 echo "All helm template matrix checks passed."
