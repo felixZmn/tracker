@@ -1,0 +1,50 @@
+# Contract: Helm values — recurring scheduler
+
+Extension to [006 helm-values contract](../../006-helm-k8s-deploy/contracts/helm-values.yaml). Implementation MUST keep `values.schema.json` aligned.
+
+```yaml
+# charts/tracker/values.yaml (delta)
+
+recurringScheduler:
+  enabled: true                    # false disables CronJob only; app still serves traffic
+  schedule: "0 5 * * *"            # daily 05:00 UTC (FR-002 default)
+  concurrencyPolicy: Forbid        # skip overlapping runs (idempotent but avoids load spikes)
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  backoffLimit: 2                  # Job retries on failure
+
+  # Secret holding SCHEDULER_SECRET (bearer token for internal route)
+  existingSecret: ""               # prefer pre-created secret name
+  secretKey: scheduler-secret      # key within existingSecret
+
+  # Optional inline secret creation for dev/minimal installs (no real secret in git)
+  secret:
+    create: false
+    value: ""                      # set at install: --set recurringScheduler.secret.value=...
+
+# App Deployment MUST also receive SCHEDULER_SECRET env from the same secret key
+# when recurringScheduler.enabled=true (or when secret provided for manual runs).
+```
+
+### Validation rules (schema)
+
+| Rule | Error when violated |
+|------|---------------------|
+| `recurringScheduler.enabled=true` and no secret source | Install/template MUST fail unless `existingSecret` is set OR `secret.create=true` with non-empty `value` |
+| `schedule` | Must be valid CronJob cron string |
+| `concurrencyPolicy` | One of `Allow`, `Forbid`, `Replace` |
+
+### CronJob pod behavior
+
+- Image: same as app (`tracker.image`).
+- Command: one-shot Node `fetch` POST to `http://<release-fullname>:<service.port>/api/internal/recurring/run-all` with bearer token from env.
+- `restartPolicy: OnFailure`.
+- No Ingress exposure required (in-cluster only).
+
+### Environment variable
+
+| Name | Set on | Source |
+|------|--------|--------|
+| `SCHEDULER_SECRET` | App Deployment + CronJob Job pod | `recurringScheduler.existingSecret` / generated secret |
+
+When `recurringScheduler.enabled=false`, operators MAY still set `SCHEDULER_SECRET` manually for dev `curl` / `pnpm recurring:run` documentation.
