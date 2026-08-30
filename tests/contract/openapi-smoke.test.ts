@@ -121,4 +121,14 @@ describe("openapi smoke", () => {
     );
     expect(yaml).not.toContain("/recurring/run-due");
   });
+
+  it("documents recurring transfer kind and transferToAccountId (016)", () => {
+    const yaml = readFileSync(
+      resolve("specs/002-dashboard-household-recurring/contracts/openapi.yaml"),
+      "utf8",
+    );
+    expect(yaml).toContain("transfer");
+    expect(yaml).toContain("transferToAccountId");
+    expect(yaml).toContain("nullable: true");
+  });
 });

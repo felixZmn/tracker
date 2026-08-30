@@ -107,6 +107,7 @@ export function serializeRecurring(
     currency: definition.currency,
     accountId: definition.accountId,
     categoryId: definition.categoryId,
+    transferToAccountId: definition.transferToAccountId,
     householdId: definition.householdId,
     splitOverride: definition.splitOverride ?? null,
     dayOfMonth: definition.dayOfMonth,

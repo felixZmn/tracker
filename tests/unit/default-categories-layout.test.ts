@@ -15,22 +15,22 @@ describe("default categories layout / contracts", () => {
     expect(api).toContain('"archived": true');
   });
 
-  it("requires on-demand help in the UI contract", () => {
+  it("documents permanent help in the UI contract", () => {
     const ui = source("specs/014-default-categories/contracts/category-help-ui.md");
-    expect(ui.toLowerCase()).toContain("on demand");
-    expect(ui).not.toMatch(/always-on description under the name/i);
+    expect(ui.toLowerCase()).toContain("permanently");
+    expect(ui.toLowerCase()).not.toContain("on demand");
   });
 
-  it("implements on-demand help and archive in CategorySettings", () => {
+  it("shows help text permanently and supports archive in CategorySettings", () => {
     const settings = source("src/components/CategorySettings.tsx");
     expect(settings).toMatch(/helpText|help text/i);
     expect(settings).toMatch(/archived:\s*true|Archive/);
-    expect(settings).toMatch(/info|Help|title=\{|aria-label/i);
+    expect(settings).not.toMatch(/\bInfo\b/);
   });
 
-  it("implements on-demand help in Add Transaction picker", () => {
+  it("shows selected category help permanently in Add Transaction picker", () => {
     const dialog = source("src/components/AddTransactionDialog.tsx");
     expect(dialog).toMatch(/helpText/);
-    expect(dialog).toMatch(/info|Help|aria-label/i);
+    expect(dialog).not.toMatch(/\bInfo\b/);
   });
 });

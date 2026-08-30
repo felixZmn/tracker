@@ -49,13 +49,14 @@ export type ApiRecurringDefinition = {
   userId?: string;
   createdByUserId?: string;
   updatedByUserId?: string;
-  kind: "income" | "expense";
+  kind: "income" | "expense" | "transfer";
   title: string;
   description: string | null;
   amountMinor: string;
   currency: string;
   accountId: string;
-  categoryId: string;
+  categoryId: string | null;
+  transferToAccountId: string | null;
   householdId: string | null;
   dayOfMonth: number;
   active: boolean;

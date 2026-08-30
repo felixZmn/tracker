@@ -142,12 +142,13 @@ export const TransactionPatchBodySchema = z.object({
 });
 
 export const RecurringCreateBodySchema = z.object({
-  kind: z.enum(["income", "expense"]),
+  kind: z.enum(["income", "expense", "transfer"]),
   title: z.string().min(1),
   description: z.string().optional().nullable(),
   amountMinor: z.union([z.string(), z.number()]),
   accountId: z.string().min(1),
-  categoryId: z.string().min(1),
+  categoryId: z.string().min(1).optional().nullable(),
+  transferToAccountId: z.string().min(1).optional().nullable(),
   dayOfMonth: DayOfMonthSchema,
   householdId: z.string().min(1).optional().nullable(),
   ownerUserId: OwnerUserIdSchema.optional(),
@@ -159,11 +160,13 @@ export const RecurringCreateBodySchema = z.object({
 });
 
 export const RecurringPatchBodySchema = z.object({
+  kind: z.enum(["income", "expense", "transfer"]).optional(),
   title: z.string().min(1).optional(),
   description: z.string().optional().nullable(),
   amountMinor: z.union([z.string(), z.number()]).optional(),
   accountId: z.string().min(1).optional(),
-  categoryId: z.string().min(1).optional(),
+  categoryId: z.string().min(1).optional().nullable(),
+  transferToAccountId: z.string().min(1).optional().nullable(),
   dayOfMonth: DayOfMonthSchema.optional(),
   householdId: z.string().min(1).optional().nullable(),
   ownerUserId: OwnerUserIdSchema.optional(),

@@ -456,4 +456,120 @@ describe.skipIf(!hasDb)("recurring scheduler", () => {
       existsSync(resolve("app/api/v1/recurring/run-due/route.ts")),
     ).toBe(false);
   });
+
+  it("generates due transfer with exact balances and excludes from cashflow (CR-001, FR-010)", async () => {
+    const now = new Date();
+    const u = await createTestUser("sched-transfer");
+    userIds.push(u.user.id);
+    const { createAccount } = await import("@/src/server/services/account-service");
+    const { getCashflowOverview } = await import("@/src/server/services/cashflow-service");
+    const savings = await createAccount(u.user.id, { name: "Savings" });
+
+    const before = await getBalancesOverview(u.user.id);
+    const checkingBefore =
+      before.accounts.find((a) => a.accountId === u.account.id)?.currentBalanceMinor ?? 0n;
+    const savingsBefore =
+      before.accounts.find((a) => a.accountId === savings.id)?.currentBalanceMinor ?? 0n;
+
+    const def = await createRecurringDefinition(u.user.id, {
+      kind: "transfer",
+      title: "To savings",
+      amountMinor: "750",
+      accountId: u.account.id,
+      transferToAccountId: savings.id,
+      dayOfMonth: 1,
+    });
+    await makeDue(def.id, now);
+    await runAllDueRecurring(now);
+
+    const occ = await prisma.recurringOccurrence.findFirstOrThrow({
+      where: { definitionId: def.id },
+      include: { transaction: true },
+    });
+    expect(occ.transaction.type).toBe("transfer");
+    expect(occ.transaction.amountMinor).toBe(750n);
+    expect(occ.transaction.transferToAccountId).toBe(savings.id);
+
+    const after = await getBalancesOverview(u.user.id);
+    const checkingAfter =
+      after.accounts.find((a) => a.accountId === u.account.id)?.currentBalanceMinor ?? 0n;
+    const savingsAfter =
+      after.accounts.find((a) => a.accountId === savings.id)?.currentBalanceMinor ?? 0n;
+    expect(checkingAfter - checkingBefore).toBe(-750n);
+    expect(savingsAfter - savingsBefore).toBe(750n);
+    expect(after.totalBalanceMinor).toBe(before.totalBalanceMinor);
+
+    const ym = yearMonth(now);
+    const cashflow = await getCashflowOverview(u.user.id, ym);
+    expect(cashflow.incomeTotalMinor).toBe("0");
+    expect(cashflow.expenseTotalMinor).toBe("0");
+  });
+
+  it("transfer skips archived account, paused, and deleted definitions (FR-012)", async () => {
+    const now = new Date();
+    const u = await createTestUser("sched-transfer-skip");
+    userIds.push(u.user.id);
+    const { createAccount } = await import("@/src/server/services/account-service");
+    const savings = await createAccount(u.user.id, { name: "Savings" });
+
+    const archivedTo = await createRecurringDefinition(u.user.id, {
+      kind: "transfer",
+      title: "Archived dest",
+      amountMinor: "100",
+      accountId: u.account.id,
+      transferToAccountId: savings.id,
+      dayOfMonth: 1,
+    });
+    await prisma.account.update({
+      where: { id: savings.id },
+      data: { archivedAt: new Date() },
+    });
+    await makeDue(archivedTo.id, now);
+    await runAllDueRecurring(now);
+    const archivedDef = await prisma.recurringDefinition.findUniqueOrThrow({
+      where: { id: archivedTo.id },
+    });
+    expect(archivedDef.generationWarning).toBeTruthy();
+    expect(
+      await prisma.recurringOccurrence.count({ where: { definitionId: archivedTo.id } }),
+    ).toBe(0);
+
+    await prisma.account.update({
+      where: { id: savings.id },
+      data: { archivedAt: null },
+    });
+
+    const paused = await createRecurringDefinition(u.user.id, {
+      kind: "transfer",
+      title: "Paused xfer",
+      amountMinor: "100",
+      accountId: u.account.id,
+      transferToAccountId: savings.id,
+      dayOfMonth: 1,
+      active: false,
+    });
+    await makeDue(paused.id, now);
+    await runAllDueRecurring(now);
+    expect(
+      await prisma.recurringOccurrence.count({ where: { definitionId: paused.id } }),
+    ).toBe(0);
+
+    const deleted = await createRecurringDefinition(u.user.id, {
+      kind: "transfer",
+      title: "Deleted xfer",
+      amountMinor: "100",
+      accountId: u.account.id,
+      transferToAccountId: savings.id,
+      dayOfMonth: 1,
+    });
+    await makeDue(deleted.id, now);
+    await prisma.recurringDefinition.update({
+      where: { id: deleted.id },
+      data: { deletedAt: new Date(), active: false },
+    });
+    await runAllDueRecurring(now);
+    expect(
+      await prisma.recurringOccurrence.count({ where: { definitionId: deleted.id } }),
+    ).toBe(0);
+  });
 });
