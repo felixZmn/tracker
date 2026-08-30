@@ -111,6 +111,7 @@ export function serializeRecurring(
     splitOverride: definition.splitOverride ?? null,
     dayOfMonth: definition.dayOfMonth,
     active: definition.active,
+    generationWarning: definition.generationWarning ?? null,
     ...(attribution?.owner ? { owner: attrUser(attribution.owner) } : {}),
     ...(attribution?.recordedBy ? { recordedBy: attrUser(attribution.recordedBy) } : {}),
     ...(attribution?.lastUpdatedBy ? { lastUpdatedBy: attrUser(attribution.lastUpdatedBy) } : {}),

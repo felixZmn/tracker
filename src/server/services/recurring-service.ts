@@ -18,6 +18,12 @@ import {
 import { markSettlementsStaleForHouseholdMonth } from "@/src/server/services/settlement-service";
 import { serializeRecurring } from "@/src/server/api/serialize";
 
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+  );
+}
+
 export type CreateRecurringInput = {
   kind: "income" | "expense";
   title: string;
@@ -402,68 +408,122 @@ function wasActiveOnOccurrence(definition: RecurringDefinition, occurrence: Date
   return definition.active;
 }
 
-export async function runDueRecurring(
-  userId: string,
-  now = new Date(),
-): Promise<{ createdCount: number }> {
-  const memberships = await prisma.householdMembership.findMany({
-    where: { userId, status: "active" },
-    select: { householdId: true },
-  });
-  const householdIds = memberships.map((m) => m.householdId);
+const ARCHIVED_ACCOUNT_WARNING =
+  "Linked account is archived. Restore the account or choose another.";
+const ARCHIVED_CATEGORY_WARNING =
+  "Linked category is archived. Restore the category or choose another.";
 
-  const definitions = await prisma.recurringDefinition.findMany({
-    where: {
-      active: true,
-      deletedAt: null,
-      OR: [{ userId, householdId: null }, { householdId: { in: householdIds } }],
-    },
-  });
+async function archivedLinkWarning(
+  db: Prisma.TransactionClient,
+  definition: Pick<RecurringDefinition, "accountId" | "categoryId">,
+): Promise<string | null> {
+  const [account, category] = await Promise.all([
+    db.account.findUnique({
+      where: { id: definition.accountId },
+      select: { archivedAt: true },
+    }),
+    db.category.findUnique({
+      where: { id: definition.categoryId },
+      select: { archivedAt: true },
+    }),
+  ]);
+  if (account?.archivedAt) return ARCHIVED_ACCOUNT_WARNING;
+  if (category?.archivedAt) return ARCHIVED_CATEGORY_WARNING;
+  return null;
+}
 
+export type RecurringRunCounts = {
+  createdCount: number;
+  skippedCount: number;
+  warningCount: number;
+};
+
+type MonthProcessResult = {
+  createdCount: number;
+  skippedCount: number;
+  warningSet: boolean;
+};
+
+export async function processDueMonthsForDefinition(
+  definition: RecurringDefinition,
+  now: Date,
+  db: Prisma.TransactionClient = prisma,
+): Promise<MonthProcessResult> {
   const currentMonth = utcYearMonth(now);
   const previousMonth = addUtcMonths(currentMonth, -1);
   const monthsToCheck = [previousMonth, currentMonth];
 
   let createdCount = 0;
+  let skippedCount = 0;
+  let warningSet = false;
 
-  for (const definition of definitions) {
-    for (const yearMonth of monthsToCheck) {
-      const occurrence = occurrenceDateUtc(yearMonth, definition.dayOfMonth);
-      if (!wasActiveOnOccurrence(definition, occurrence)) {
-        continue;
-      }
+  for (const yearMonth of monthsToCheck) {
+    const occurrence = occurrenceDateUtc(yearMonth, definition.dayOfMonth);
+    if (!wasActiveOnOccurrence(definition, occurrence)) {
+      skippedCount += 1;
+      continue;
+    }
 
-      const createdYm = utcYearMonth(definition.createdAt);
-      if (
-        yearMonth === createdYm &&
-        shouldSkipMonthOnActivate(yearMonth, definition.dayOfMonth, now)
-      ) {
-        continue;
-      }
+    const createdYm = utcYearMonth(definition.createdAt);
+    if (
+      yearMonth === createdYm &&
+      shouldSkipMonthOnActivate(yearMonth, definition.dayOfMonth, now)
+    ) {
+      skippedCount += 1;
+      continue;
+    }
 
-      if (!isMonthDueForCatchUp(yearMonth, definition.dayOfMonth, now)) {
-        continue;
-      }
+    if (!isMonthDueForCatchUp(yearMonth, definition.dayOfMonth, now)) {
+      skippedCount += 1;
+      continue;
+    }
 
-      const existingOccurrence = await prisma.recurringOccurrence.findUnique({
-        where: {
-          definitionId_yearMonth: { definitionId: definition.id, yearMonth },
+    const existingOccurrence = await db.recurringOccurrence.findUnique({
+      where: {
+        definitionId_yearMonth: { definitionId: definition.id, yearMonth },
+      },
+    });
+    if (existingOccurrence) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const archivedWarning = await archivedLinkWarning(db, definition);
+    if (archivedWarning) {
+      await db.recurringDefinition.update({
+        where: { id: definition.id },
+        data: {
+          generationWarning: sanitizeOptionalText(archivedWarning, { maxLength: 500 }),
         },
       });
-      if (existingOccurrence) {
-        continue;
-      }
+      warningSet = true;
+      skippedCount += 1;
+      continue;
+    }
 
-      const created = await prisma.$transaction(async (db) => {
-        const dup = await db.recurringOccurrence.findUnique({
+    let created: { id: string } | null = null;
+    try {
+      created = await db.$transaction(async (tx) => {
+        const dup = await tx.recurringOccurrence.findUnique({
           where: {
             definitionId_yearMonth: { definitionId: definition.id, yearMonth },
           },
         });
         if (dup) return null;
 
+        const archivedInTx = await archivedLinkWarning(tx, definition);
+        if (archivedInTx) {
+          await tx.recurringDefinition.update({
+            where: { id: definition.id },
+            data: {
+              generationWarning: sanitizeOptionalText(archivedInTx, { maxLength: 500 }),
+            },
+          });
+          return null;
+        }
+
         const createdByUserId = definition.createdByUserId;
-        const tx = await db.transaction.create({
+        const txRow = await tx.transaction.create({
           data: {
             userId: definition.userId,
             createdByUserId,
@@ -482,26 +542,69 @@ export async function runDueRecurring(
           },
         });
 
-        await db.recurringOccurrence.create({
+        await tx.recurringOccurrence.create({
           data: {
             definitionId: definition.id,
             yearMonth,
-            transactionId: tx.id,
+            transactionId: txRow.id,
           },
         });
 
         if (definition.householdId) {
-          await markSettlementsStaleForHouseholdMonth(db, definition.householdId, occurrence);
+          await markSettlementsStaleForHouseholdMonth(tx, definition.householdId, occurrence);
         }
 
-        return tx;
-      });
+        await tx.recurringDefinition.update({
+          where: { id: definition.id },
+          data: { generationWarning: null },
+        });
 
-      if (created) {
-        createdCount += 1;
+        return txRow;
+      });
+    } catch (err) {
+      if (!isUniqueViolation(err)) {
+        throw err;
+      }
+    }
+
+    if (created) {
+      createdCount += 1;
+    } else if (!warningSet) {
+      const refreshed = await db.recurringDefinition.findUnique({
+        where: { id: definition.id },
+        select: { generationWarning: true },
+      });
+      if (refreshed?.generationWarning) {
+        warningSet = true;
+      } else {
+        skippedCount += 1;
       }
     }
   }
 
-  return { createdCount };
+  return { createdCount, skippedCount, warningSet };
+}
+
+export async function runAllDueRecurring(now = new Date()): Promise<RecurringRunCounts> {
+  const definitions = await prisma.recurringDefinition.findMany({
+    where: {
+      active: true,
+      deletedAt: null,
+    },
+  });
+
+  let createdCount = 0;
+  let skippedCount = 0;
+  let warningCount = 0;
+
+  for (const definition of definitions) {
+    const result = await processDueMonthsForDefinition(definition, now, prisma);
+    createdCount += result.createdCount;
+    skippedCount += result.skippedCount;
+    if (result.warningSet) {
+      warningCount += 1;
+    }
+  }
+
+  return { createdCount, skippedCount, warningCount };
 }

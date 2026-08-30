@@ -137,4 +137,27 @@ fi
 grep -qi 'app.appBaseUrl' "${OUT}/auth-http.err" || fail "invalid app base URL error message missing"
 pass "HTTP app base URL rejected"
 
+echo "==> recurring scheduler enabled with inline secret"
+helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  "${AUTH_ARGS[@]}" \
+  --set recurringScheduler.enabled=true \
+  --set recurringScheduler.secret.create=true \
+  --set recurringScheduler.secret.value=test-scheduler-secret >"${OUT}/scheduler.yaml"
+grep -q 'kind: CronJob' "${OUT}/scheduler.yaml" || fail "missing CronJob when scheduler enabled"
+grep -q 'recurring-scheduler' "${OUT}/scheduler.yaml" || fail "missing recurring-scheduler name"
+grep -q '0 5 \* \* \*' "${OUT}/scheduler.yaml" || fail "missing default schedule"
+grep -q 'SCHEDULER_SECRET' "${OUT}/scheduler.yaml" || fail "missing SCHEDULER_SECRET env"
+pass "recurring scheduler"
+
+echo "==> recurring scheduler enabled without secret must fail"
+if helm template test "${CHART}" \
+  --set postgresql.auth.password=testpass \
+  "${AUTH_ARGS[@]}" \
+  --set recurringScheduler.enabled=true >"${OUT}/scheduler-bad.yaml" 2>"${OUT}/scheduler-bad.err"; then
+  fail "scheduler enabled without secret should have failed"
+fi
+grep -qiE 'recurringScheduler\.enabled=true requires|recurringScheduler/existingSecret|recurringScheduler/secret' "${OUT}/scheduler-bad.err" || fail "scheduler secret validation message missing"
+pass "scheduler missing secret rejected"
+
 echo "All helm template matrix checks passed."

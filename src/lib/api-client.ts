@@ -59,6 +59,7 @@ export type ApiRecurringDefinition = {
   householdId: string | null;
   dayOfMonth: number;
   active: boolean;
+  generationWarning: string | null;
   owner?: { id: string; name: string | null; email: string | null };
   recordedBy?: { id: string; name: string | null; email: string | null };
   lastUpdatedBy?: { id: string; name: string | null; email: string | null };

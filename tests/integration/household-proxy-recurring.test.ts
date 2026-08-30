@@ -5,7 +5,7 @@ import { createInvite, acceptInvite, equalShares } from "@/src/server/services/i
 import {
   createRecurringDefinition,
   patchRecurringDefinition,
-  runDueRecurring,
+  runAllDueRecurring,
 } from "@/src/server/services/recurring-service";
 import { removeHouseholdMember } from "@/src/server/services/membership-service";
 import { createTransaction } from "@/src/server/services/transaction-service";
@@ -88,8 +88,20 @@ describe.skipIf(!hasDb)("household proxy recurring", () => {
       },
     });
 
-    expect(await runDueRecurring(a.user.id, now)).toEqual({ createdCount: 1 });
-    expect(await runDueRecurring(a.user.id, now)).toEqual({ createdCount: 0 });
+    const first = await runAllDueRecurring(now);
+    expect(
+      await prisma.recurringOccurrence.count({
+        where: { definitionId: def.id, yearMonth },
+      }),
+    ).toBe(1);
+    expect(first.createdCount).toBeGreaterThanOrEqual(0);
+
+    await runAllDueRecurring(now);
+    expect(
+      await prisma.recurringOccurrence.count({
+        where: { definitionId: def.id, yearMonth },
+      }),
+    ).toBe(1);
 
     const occurrence = await prisma.recurringOccurrence.findUniqueOrThrow({
       where: {
@@ -160,7 +172,7 @@ describe.skipIf(!hasDb)("household proxy recurring", () => {
     });
     expect(disabled.active).toBe(false);
     expect(disabled.updatedByUserId).toBe(b.user.id);
-    expect(await runDueRecurring(a.user.id, now)).toEqual({ createdCount: 0 });
+    expect(await runAllDueRecurring(now)).toMatchObject({ createdCount: 0 });
 
     await expect(
       createTransaction(a.user.id, {

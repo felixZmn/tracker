@@ -50,6 +50,28 @@ pnpm dev
 | `pnpm test:unit` | Domain unit tests |
 | `pnpm test` | Unit + integration + contract (needs DB) |
 | `pnpm test:e2e` | Playwright (set `E2E_OIDC_READY=1` for full OIDC) |
+| `pnpm recurring:run` | Trigger recurring generation locally (needs `SCHEDULER_SECRET` + running dev server) |
+
+## Recurring scheduler (Kubernetes)
+
+Daily generation runs via a Helm CronJob calling `POST /api/internal/recurring/run-all` with bearer auth.
+
+```bash
+helm upgrade --install tracker charts/tracker \
+  --set recurringScheduler.enabled=true \
+  --set recurringScheduler.secret.create=true \
+  --set recurringScheduler.secret.value="$(openssl rand -hex 32)" \
+  # ... plus app.existingSecret, app.appBaseUrl, OIDC, DB values
+```
+
+Local manual run (dev server on port 3000):
+
+```bash
+export SCHEDULER_SECRET=your-dev-secret   # must match .env
+pnpm recurring:run
+```
+
+See `specs/015-recurring-background-scheduler/quickstart.md` for validation steps.
 
 ## Spec Kit
 

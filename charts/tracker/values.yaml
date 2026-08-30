@@ -87,3 +87,16 @@ resources: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+recurringScheduler:
+  enabled: false
+  schedule: "0 5 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  backoffLimit: 2
+  existingSecret: ""
+  secretKey: scheduler-secret
+  secret:
+    create: false
+    value: ""

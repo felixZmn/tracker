@@ -28,8 +28,8 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `charts/`
 
 **Purpose**: Environment and contract alignment before schema/service work
 
-- [ ] T001 [P] Document `SCHEDULER_SECRET` in `.env.example` with comment that it authorizes `POST /api/internal/recurring/run-all` per [contracts/internal-scheduler-api.md](./contracts/internal-scheduler-api.md)
-- [ ] T002 [P] Add failing contract smoke assertion in `tests/contract/openapi-smoke.test.ts` that public OpenAPI no longer documents `POST /recurring/run-due` (route removed in US3; test written early, passes after T027)
+- [x] T001 [P] Document `SCHEDULER_SECRET` in `.env.example` with comment that it authorizes `POST /api/internal/recurring/run-all` per [contracts/internal-scheduler-api.md](./contracts/internal-scheduler-api.md)
+- [x] T002 [P] Add failing contract smoke assertion in `tests/contract/openapi-smoke.test.ts` that public OpenAPI no longer documents `POST /recurring/run-due` (route removed in US3; test written early, passes after T027)
 
 ---
 
@@ -39,10 +39,10 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `charts/`
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete
 
-- [ ] T003 Add nullable `RecurringDefinition.generationWarning` (`String?`) in `prisma/schema.prisma` per [data-model.md](./data-model.md); generate and apply Prisma migration
-- [ ] T004 [P] Add `requireSchedulerBearer()` helper in `src/server/auth/scheduler-auth.ts` (validate `Authorization: Bearer` against `process.env.SCHEDULER_SECRET`; 401 on mismatch; 503 when secret unset in production) per [contracts/internal-scheduler-api.md](./contracts/internal-scheduler-api.md)
-- [ ] T005 Refactor `src/server/services/recurring-service.ts`: extract shared `processDueMonthsForDefinition(definition, now, db)` from existing `runDueRecurring` loop (preserve FR-025/FR-026 logic from `src/server/domain/recurring-schedule.ts`); keep behavior identical for a single definition
-- [ ] T006 Extend `serializeRecurring` in `src/server/api/serialize.ts` and `ApiRecurringDefinition` in `src/lib/api-client.ts` with `generationWarning: string | null`
+- [x] T003 Add nullable `RecurringDefinition.generationWarning` (`String?`) in `prisma/schema.prisma` per [data-model.md](./data-model.md); generate and apply Prisma migration
+- [x] T004 [P] Add `requireSchedulerBearer()` helper in `src/server/auth/scheduler-auth.ts` (validate `Authorization: Bearer` against `process.env.SCHEDULER_SECRET`; 401 on mismatch; 503 when secret unset in production) per [contracts/internal-scheduler-api.md](./contracts/internal-scheduler-api.md)
+- [x] T005 Refactor `src/server/services/recurring-service.ts`: extract shared `processDueMonthsForDefinition(definition, now, db)` from existing `runDueRecurring` loop (preserve FR-025/FR-026 logic from `src/server/domain/recurring-schedule.ts`); keep behavior identical for a single definition
+- [x] T006 Extend `serializeRecurring` in `src/server/api/serialize.ts` and `ApiRecurringDefinition` in `src/lib/api-client.ts` with `generationWarning: string | null`
 
 **Checkpoint**: Schema + shared generation primitive + serialize DTO ready
 
@@ -58,18 +58,18 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `charts/`
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation.**
 
-- [ ] T007 [P] [US2] Integration tests in `tests/integration/recurring-scheduler.test.ts`: two unrelated users with due defs → `runAllDueRecurring(now)` creates one tx each (SC-001); second call returns `{ createdCount: 0 }` (SC-002); generated `amountMinor` matches definition exactly (SC-005); user A's `listRecurringDefinitions` / tx lists never expose user B's defs or warnings (SR-003)
-- [ ] T008 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: household recurring for member who never logged in still generated; disabled/deleted defs skipped; lookback limited to current + previous UTC month — third month not backfilled (FR-006); definition activated mid-month after occurrence day passed → no current-month tx, first tx next month (FR-025); simulate successive daily `runAllDueRecurring` calls across a two-month fixture window so all due months inside lookback are created without user login (SC-003)
-- [ ] T009 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: archived account → `generationWarning` set, no tx created, other user's def still processes (FR-011, SC-007); un-archive + rerun clears warning after success
-- [ ] T010 [P] [US2] Migrate `tests/integration/household-proxy-recurring.test.ts` from `runDueRecurring(userId)` to `runAllDueRecurring()`; assert generated tx preserves proxy attribution fields (`createdViaProxy`, owner vs actor) per FR-009
-- [ ] T032 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: after household recurring generation, settlement preview for that household/month is marked stale (or equivalent existing settlement-service signal) per FR-010
-- [ ] T033 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: after `runAllDueRecurring`, account `currentBalanceMinor` from dashboard balance logic matches FR-021 independent summation for fixture data (CR-002)
+- [x] T007 [P] [US2] Integration tests in `tests/integration/recurring-scheduler.test.ts`: two unrelated users with due defs → `runAllDueRecurring(now)` creates one tx each (SC-001); second call returns `{ createdCount: 0 }` (SC-002); generated `amountMinor` matches definition exactly (SC-005); user A's `listRecurringDefinitions` / tx lists never expose user B's defs or warnings (SR-003)
+- [x] T008 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: household recurring for member who never logged in still generated; disabled/deleted defs skipped; lookback limited to current + previous UTC month — third month not backfilled (FR-006); definition activated mid-month after occurrence day passed → no current-month tx, first tx next month (FR-025); simulate successive daily `runAllDueRecurring` calls across a two-month fixture window so all due months inside lookback are created without user login (SC-003)
+- [x] T009 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: archived account → `generationWarning` set, no tx created, other user's def still processes (FR-011, SC-007); un-archive + rerun clears warning after success
+- [x] T010 [P] [US2] Migrate `tests/integration/household-proxy-recurring.test.ts` from `runDueRecurring(userId)` to `runAllDueRecurring()`; assert generated tx preserves proxy attribution fields (`createdViaProxy`, owner vs actor) per FR-009
+- [x] T032 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: after household recurring generation, settlement preview for that household/month is marked stale (or equivalent existing settlement-service signal) per FR-010
+- [x] T033 [P] [US2] Extend `tests/integration/recurring-scheduler.test.ts`: after `runAllDueRecurring`, account `currentBalanceMinor` from dashboard balance logic matches FR-021 independent summation for fixture data (CR-002)
 
 ### Implementation for User Story 2
 
-- [ ] T011 [US2] Implement `runAllDueRecurring(now?)` in `src/server/services/recurring-service.ts`: query all `active: true, deletedAt: null` definitions; call `processDueMonthsForDefinition` for each; return `{ createdCount, skippedCount, warningCount }`; archived account/category → set sanitized `generationWarning` and continue; successful create → clear `generationWarning`
-- [ ] T012 [US2] Show `generationWarning` banner per row in `src/components/RecurringSettings.tsx` when non-null (FR-011)
-- [ ] T013 [US2] Make T007–T010, T032, and T033 pass against `src/server/services/recurring-service.ts`
+- [x] T011 [US2] Implement `runAllDueRecurring(now?)` in `src/server/services/recurring-service.ts`: query all `active: true, deletedAt: null` definitions; call `processDueMonthsForDefinition` for each; return `{ createdCount, skippedCount, warningCount }`; archived account/category → set sanitized `generationWarning` and continue; successful create → clear `generationWarning`
+- [x] T012 [US2] Show `generationWarning` banner per row in `src/components/RecurringSettings.tsx` when non-null (FR-011)
+- [x] T013 [US2] Make T007–T010, T032, and T033 pass against `src/server/services/recurring-service.ts`
 
 **Checkpoint**: Global generation + warning UX work without CronJob or dashboard changes
 
@@ -83,18 +83,18 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `charts/`
 
 ### Tests for User Story 1 (MANDATORY — authz) ⚠️
 
-- [ ] T014 [P] [US1] Integration tests in `tests/integration/recurring-scheduler.test.ts` (or `tests/integration/recurring-scheduler-route.test.ts`): `POST /api/internal/recurring/run-all` with valid bearer → 200 + counts; missing/invalid bearer → 401 (SC-006, SR-001)
-- [ ] T034 [P] [US1] Extend `tests/integration/recurring-scheduler.test.ts`: two parallel `POST /api/internal/recurring/run-all` requests with valid bearer for the same due def/month → exactly one occurrence row (edge-case overlap / SC-002)
-- [ ] T015 [P] [US1] Chart tests in `tests/chart/recurring-scheduler.test.ts`: `helm template` with `recurringScheduler.enabled=true` emits CronJob with schedule `0 5 * * *`; enabled without secret source fails schema/template validation per [contracts/helm-scheduler-values.yaml](./contracts/helm-scheduler-values.yaml)
+- [x] T014 [P] [US1] Integration tests in `tests/integration/recurring-scheduler.test.ts` (or `tests/integration/recurring-scheduler-route.test.ts`): `POST /api/internal/recurring/run-all` with valid bearer → 200 + counts; missing/invalid bearer → 401 (SC-006, SR-001)
+- [x] T034 [P] [US1] Extend `tests/integration/recurring-scheduler.test.ts`: two parallel `POST /api/internal/recurring/run-all` requests with valid bearer for the same due def/month → exactly one occurrence row (edge-case overlap / SC-002)
+- [x] T015 [P] [US1] Chart tests in `tests/chart/recurring-scheduler.test.ts`: `helm template` with `recurringScheduler.enabled=true` emits CronJob with schedule `0 5 * * *`; enabled without secret source fails schema/template validation per [contracts/helm-scheduler-values.yaml](./contracts/helm-scheduler-values.yaml)
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Add `POST` handler in `app/api/internal/recurring/run-all/route.ts` calling `requireSchedulerBearer()` then `runAllDueRecurring()` per [contracts/internal-scheduler-api.md](./contracts/internal-scheduler-api.md)
-- [ ] T017 [P] [US1] Add `recurringScheduler` defaults to `charts/tracker/values.yaml` and validation rules to `charts/tracker/values.schema.json` per [contracts/helm-scheduler-values.yaml](./contracts/helm-scheduler-values.yaml)
-- [ ] T018 [P] [US1] Add `charts/tracker/templates/cronjob-recurring.yaml` (same image, Node `fetch` POST to in-cluster Service with bearer from secret; `concurrencyPolicy: Forbid`)
-- [ ] T019 [P] [US1] Add optional `charts/tracker/templates/secret-scheduler.yaml` and wire `SCHEDULER_SECRET` env into `charts/tracker/templates/deployment.yaml` when scheduler secret configured
-- [ ] T020 [US1] Add Helm helper snippets in `charts/tracker/templates/_helpers.tpl` for scheduler secret name/key if needed
-- [ ] T021 [US1] Make T014, T034, and T015 pass
+- [x] T016 [US1] Add `POST` handler in `app/api/internal/recurring/run-all/route.ts` calling `requireSchedulerBearer()` then `runAllDueRecurring()` per [contracts/internal-scheduler-api.md](./contracts/internal-scheduler-api.md)
+- [x] T017 [P] [US1] Add `recurringScheduler` defaults to `charts/tracker/values.yaml` and validation rules to `charts/tracker/values.schema.json` per [contracts/helm-scheduler-values.yaml](./contracts/helm-scheduler-values.yaml)
+- [x] T018 [P] [US1] Add `charts/tracker/templates/cronjob-recurring.yaml` (same image, Node `fetch` POST to in-cluster Service with bearer from secret; `concurrencyPolicy: Forbid`)
+- [x] T019 [P] [US1] Add optional `charts/tracker/templates/secret-scheduler.yaml` and wire `SCHEDULER_SECRET` env into `charts/tracker/templates/deployment.yaml` when scheduler secret configured
+- [x] T020 [US1] Add Helm helper snippets in `charts/tracker/templates/_helpers.tpl` for scheduler secret name/key if needed
+- [x] T021 [US1] Make T014, T034, and T015 pass
 
 **Checkpoint**: MVP — production can schedule daily global generation (US1 + US2 complete)
 
@@ -108,16 +108,16 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `charts/`
 
 ### Tests for User Story 3 (MANDATORY — authz) ⚠️
 
-- [ ] T022 [P] [US3] Integration tests in `tests/integration/recurring-scheduler.test.ts`: with due def and **no** `runAllDueRecurring` / internal route call, invoke the same server loaders the dashboard uses (`listRecurringDefinitions` + dashboard balance fetch path, e.g. existing dashboard balance service used by `app/api/v1/dashboard/balances/route.ts`) and assert occurrence count unchanged (FR-007, SC-004); `POST /api/v1/recurring/run-due` returns 404 (FR-008)
-- [ ] T035 [P] [US3] Integration test in `tests/integration/recurring-scheduler.test.ts`: invoke recurring settings list path (`listRecurringDefinitions` for owner) with due def pending — no occurrence created (US3 scenario 3 / FR-007)
+- [x] T022 [P] [US3] Integration tests in `tests/integration/recurring-scheduler.test.ts`: with due def and **no** `runAllDueRecurring` / internal route call, invoke the same server loaders the dashboard uses (`listRecurringDefinitions` + dashboard balance fetch path, e.g. existing dashboard balance service used by `app/api/v1/dashboard/balances/route.ts`) and assert occurrence count unchanged (FR-007, SC-004); `POST /api/v1/recurring/run-due` returns 404 (FR-008)
+- [x] T035 [P] [US3] Integration test in `tests/integration/recurring-scheduler.test.ts`: invoke recurring settings list path (`listRecurringDefinitions` for owner) with due def pending — no occurrence created (US3 scenario 3 / FR-007)
 
 ### Implementation for User Story 3
 
-- [ ] T023 [US3] Remove `apiFetch("/api/v1/recurring/run-due")` from `src/components/DashboardExtras.tsx` (SC-004)
-- [ ] T024 [US3] Delete `app/api/v1/recurring/run-due/route.ts`
-- [ ] T025 [US3] Remove `/recurring/run-due` from `specs/002-dashboard-household-recurring/contracts/openapi.yaml` and any recurring contract tests referencing it
-- [ ] T026 [US3] Remove unused `runDueRecurring(userId)` export from `src/server/services/recurring-service.ts` if no callers remain (or keep thin wrapper for tests only — prefer full removal)
-- [ ] T027 [US3] Make T022, T035, and T002 pass
+- [x] T023 [US3] Remove `apiFetch("/api/v1/recurring/run-due")` from `src/components/DashboardExtras.tsx` (SC-004)
+- [x] T024 [US3] Delete `app/api/v1/recurring/run-due/route.ts`
+- [x] T025 [US3] Remove `/recurring/run-due` from `specs/002-dashboard-household-recurring/contracts/openapi.yaml` and any recurring contract tests referencing it
+- [x] T026 [US3] Remove unused `runDueRecurring(userId)` export from `src/server/services/recurring-service.ts` if no callers remain (or keep thin wrapper for tests only — prefer full removal)
+- [x] T027 [US3] Make T022, T035, and T002 pass
 
 **Checkpoint**: Single generation path — scheduler only in prod; no dashboard trigger
 
@@ -127,12 +127,12 @@ Fullstack Next.js at repo root per plan.md: `app/`, `src/`, `prisma/`, `charts/`
 
 **Purpose**: Docs, quickstart validation, release hygiene
 
-- [ ] T028 [P] Update `specs/002-dashboard-household-recurring/quickstart.md` recurring step to reference internal scheduler route instead of run-due/dashboard
-- [ ] T029 [P] Add scheduler install notes to `README.md` (Helm `recurringScheduler.enabled`, secret requirement, local `curl` example from [quickstart.md](./quickstart.md))
-- [ ] T030 Run full validation from [quickstart.md](./quickstart.md): unit schedule + scheduler-auth-layout tests, integration scheduler suite (T007–T010, T022, T032–T035), chart tests, contract smoke, `pnpm recurring:run` or bearer curl
-- [ ] T031 [P] Extend `tests/chart/helm-template-matrix.sh` (if used in CI) to include scheduler-enabled variant
-- [ ] T036 [P] Add `pnpm recurring:run` script in `package.json` and `scripts/recurring-run-dev.mjs` that POSTs to local internal route with `SCHEDULER_SECRET` from env (operator dev trigger per research R6); document in [quickstart.md](./quickstart.md)
-- [ ] T037 [P] Add layout/unit test in `tests/unit/scheduler-auth-layout.test.ts`: no `NEXT_PUBLIC_*` scheduler secret; `src/` and `app/` contain no client-side `SCHEDULER_SECRET` references (SR-002)
+- [x] T028 [P] Update `specs/002-dashboard-household-recurring/quickstart.md` recurring step to reference internal scheduler route instead of run-due/dashboard
+- [x] T029 [P] Add scheduler install notes to `README.md` (Helm `recurringScheduler.enabled`, secret requirement, local `curl` example from [quickstart.md](./quickstart.md))
+- [x] T030 Run full validation from [quickstart.md](./quickstart.md): unit schedule + scheduler-auth-layout tests, integration scheduler suite (T007–T010, T022, T032–T035), chart tests, contract smoke, `pnpm recurring:run` or bearer curl
+- [x] T031 [P] Extend `tests/chart/helm-template-matrix.sh` (if used in CI) to include scheduler-enabled variant
+- [x] T036 [P] Add `pnpm recurring:run` script in `package.json` and `scripts/recurring-run-dev.mjs` that POSTs to local internal route with `SCHEDULER_SECRET` from env (operator dev trigger per research R6); document in [quickstart.md](./quickstart.md)
+- [x] T037 [P] Add layout/unit test in `tests/unit/scheduler-auth-layout.test.ts`: no `NEXT_PUBLIC_*` scheduler secret; `src/` and `app/` contain no client-side `SCHEDULER_SECRET` references (SR-002)
 
 ---
 

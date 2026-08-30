@@ -127,3 +127,38 @@ OIDC configuration. Secrets stay external; Helm can validate only their name.
 {{- fail "app.oidc.clientId is required for OIDC login" }}
 {{- end }}
 {{- end }}
+
+{{/*
+Scheduler secret name (inline create or external reference)
+*/}}
+{{- define "tracker.schedulerSecretName" -}}
+{{- if .Values.recurringScheduler.existingSecret }}
+{{- .Values.recurringScheduler.existingSecret }}
+{{- else if .Values.recurringScheduler.secret.create }}
+{{- printf "%s-scheduler" (include "tracker.fullname" .) }}
+{{- else }}
+{{- "" }}
+{{- end }}
+{{- end }}
+
+{{/*
+True when a scheduler secret source is configured
+*/}}
+{{- define "tracker.schedulerSecretConfigured" -}}
+{{- if or .Values.recurringScheduler.existingSecret (and .Values.recurringScheduler.secret.create .Values.recurringScheduler.secret.value) }}
+{{- true }}
+{{- else }}
+{{- false }}
+{{- end }}
+{{- end }}
+
+{{/*
+Fail when scheduler enabled without secret source
+*/}}
+{{- define "tracker.validateScheduler" -}}
+{{- if .Values.recurringScheduler.enabled }}
+{{- if not (include "tracker.schedulerSecretConfigured" .) }}
+{{- fail "recurringScheduler.enabled=true requires recurringScheduler.existingSecret or recurringScheduler.secret.create=true with non-empty secret.value" }}
+{{- end }}
+{{- end }}
+{{- end }}

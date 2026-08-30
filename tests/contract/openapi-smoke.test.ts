@@ -113,4 +113,12 @@ describe("openapi smoke", () => {
       expect(yaml).toContain(path);
     }
   });
+
+  it("does not document removed recurring run-due endpoint", () => {
+    const yaml = readFileSync(
+      resolve("specs/002-dashboard-household-recurring/contracts/openapi.yaml"),
+      "utf8",
+    );
+    expect(yaml).not.toContain("/recurring/run-due");
+  });
 });
