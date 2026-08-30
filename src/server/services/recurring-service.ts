@@ -228,6 +228,7 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
   if (!input.categoryId) {
     throw new ServiceError("validation_error", "categoryId is required");
   }
+  const categoryKind = input.kind;
 
   return prisma.$transaction(async (db) => {
     if (isProxy && input.householdId) {
@@ -245,7 +246,7 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
       db,
       input.categoryId!,
       ownerUserId,
-      input.kind,
+      categoryKind,
     );
 
     let householdId: string | null = null;
@@ -276,7 +277,7 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
         userId: ownerUserId,
         createdByUserId: actorUserId,
         updatedByUserId: actorUserId,
-        kind: input.kind,
+        kind: categoryKind,
         title,
         description: description ?? null,
         amountMinor,
