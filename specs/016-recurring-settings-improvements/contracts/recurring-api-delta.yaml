@@ -1,0 +1,86 @@
+# Contract delta: Recurring API (016)
+
+Apply to [002 openapi.yaml](../../002-dashboard-household-recurring/contracts/openapi.yaml).
+
+## RecurringDefinition schema
+
+```yaml
+RecurringDefinition:
+  properties:
+    kind:
+      type: string
+      enum: [income, expense, transfer]
+    categoryId:
+      type: string
+      nullable: true
+    transferToAccountId:
+      type: string
+      nullable: true
+    generationWarning:
+      type: string
+      nullable: true
+```
+
+Required array update: remove `categoryId` from unconditional required; require `categoryId` when kind ≠ transfer (document in description or use oneOf in implementation docs).
+
+## RecurringCreate
+
+```yaml
+RecurringCreate:
+  required: [kind, title, amountMinor, accountId, dayOfMonth]
+  properties:
+    kind:
+      enum: [income, expense, transfer]
+    categoryId:
+      type: string
+      nullable: true
+    transferToAccountId:
+      type: string
+      nullable: true
+    description:
+      type: string
+      nullable: true
+    ownerUserId:
+      type: string
+      nullable: true
+      description: Household expense proxy only
+```
+
+### Validation (server)
+
+| kind | categoryId | transferToAccountId | householdId |
+|------|------------|---------------------|-------------|
+| income | required (income) | must be absent/null | optional null only |
+| expense | required (expense) | must be absent/null | optional |
+| transfer | must be null | required, ≠ accountId | must be null |
+
+## RecurringPatch
+
+Add properties:
+
+```yaml
+transferToAccountId:
+  type: string
+  nullable: true
+ownerUserId:
+  type: string
+  nullable: true
+```
+
+### Patch rejection rules
+
+| Field | On PATCH |
+|-------|----------|
+| kind | ignored / 400 if sent (implementation: reject body field) |
+| householdId | **400** if value differs from stored |
+| transferToAccountId | allowed when kind is transfer |
+
+## List response
+
+Unchanged route `GET /recurring`; items include new fields for transfer rules.
+
+## Error codes (unchanged envelope)
+
+- `validation_error`: cross-currency transfer, same from/to, missing category on expense, household change on edit
+- `forbidden`: authz failure (SR-001)
+- `not_found`: unknown definition or account
