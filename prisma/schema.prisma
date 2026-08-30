@@ -294,6 +294,7 @@ model RecurringDefinition {
   splitOverride   Json?
   dayOfMonth      Int
   active          Boolean       @default(true)
+  generationWarning String?
   deletedAt       DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt

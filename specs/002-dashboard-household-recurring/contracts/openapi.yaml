@@ -361,23 +361,6 @@ paths:
         "204":
           description: Deleted
 
-  /recurring/run-due:
-    post:
-      summary: Generate due recurring occurrences for the current user (idempotent)
-      operationId: runDueRecurring
-      responses:
-        "200":
-          description: Generation result
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [createdCount]
-                properties:
-                  createdCount:
-                    type: integer
-                    minimum: 0
-
 components:
   parameters:
     accountId:

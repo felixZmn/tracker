@@ -68,7 +68,7 @@ Sign in via OIDC only.
 ### 7. Recurring monthly
 
 1. Create personal recurring expense, `dayOfMonth=31`, active.
-2. `POST /api/v1/recurring/run-due` (or load dashboard) → one tx for current month on last day if needed.
+2. `POST /api/internal/recurring/run-all` with bearer `SCHEDULER_SECRET` (see `specs/015-recurring-background-scheduler/quickstart.md`) → one tx for current month on last day if needed.
 3. Run again → `createdCount` 0 (no duplicate).
 4. Create recurring income; confirm kind posts as income.
 5. Disable definition → no further months generated.

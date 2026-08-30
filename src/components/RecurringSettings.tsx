@@ -236,6 +236,11 @@ export function RecurringSettings({
                         ? ` · recorded by ${recorderName}`
                         : ""}
                     </p>
+                    {item.generationWarning ? (
+                      <p className="mt-1 text-xs text-danger" role="alert">
+                        {item.generationWarning}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex gap-2">
                     <button

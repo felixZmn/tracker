@@ -30,7 +30,6 @@ export function DashboardExtras({ yearMonth }: DashboardExtrasProps) {
   useEffect(() => {
     void (async () => {
       try {
-        await apiFetch("/api/v1/recurring/run-due", { method: "POST" }).catch(() => {});
         const balRes = await apiFetch<BalancesResponse>("/api/v1/dashboard/balances");
         setBalances(balRes);
         router.refresh();

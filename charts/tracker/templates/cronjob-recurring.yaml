@@ -1,0 +1,62 @@
+{{- if .Values.recurringScheduler.enabled }}
+{{- include "tracker.validateScheduler" . }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "tracker.fullname" . }}-recurring-scheduler
+  labels:
+    {{- include "tracker.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.recurringScheduler.schedule | quote }}
+  concurrencyPolicy: {{ .Values.recurringScheduler.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.recurringScheduler.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.recurringScheduler.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.recurringScheduler.backoffLimit }}
+      template:
+        metadata:
+          labels:
+            {{- include "tracker.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: recurring-scheduler
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ include "tracker.serviceAccountName" . }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: recurring-run
+              image: {{ include "tracker.image" . | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              env:
+                - name: SCHEDULER_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "tracker.schedulerSecretName" . | quote }}
+                      key: {{ .Values.recurringScheduler.secretKey | quote }}
+              command:
+                - node
+                - -e
+                - |
+                  const url = {{ printf "http://%s:%v/api/internal/recurring/run-all" (include "tracker.fullname" .) .Values.service.port | quote }};
+                  const secret = process.env.SCHEDULER_SECRET;
+                  if (!secret) {
+                    console.error("SCHEDULER_SECRET is missing");
+                    process.exit(1);
+                  }
+                  fetch(url, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${secret}` },
+                  })
+                    .then(async (res) => {
+                      const body = await res.text();
+                      console.log(res.status, body);
+                      if (!res.ok) process.exit(1);
+                    })
+                    .catch((err) => {
+                      console.error(err);
+                      process.exit(1);
+                    });
+{{- end }}

@@ -5,7 +5,6 @@ import {
   patchAccount,
 } from "@/src/server/services/account-service";
 import { createTransaction } from "@/src/server/services/transaction-service";
-import { createCategory } from "@/src/server/services/category-service";
 import { getBalancesOverview } from "@/src/server/services/balance-service";
 import {
   createTransfer,
@@ -33,14 +32,8 @@ describe("balances and transfers", () => {
       name: "Savings",
       openingBalanceMinor: "0",
     });
-    const incomeCat = await createCategory(u.user.id, {
-      name: "Pay",
-      kind: "income",
-    });
-    const expenseCat = await createCategory(u.user.id, {
-      name: "Food",
-      kind: "expense",
-    });
+    const incomeCat = u.incomeCat;
+    const expenseCat = u.expenseCat;
 
     await createTransaction(u.user.id, {
       type: "income",

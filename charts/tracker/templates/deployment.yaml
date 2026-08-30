@@ -1,6 +1,7 @@
 {{- include "tracker.validateExposure" . }}
 {{- include "tracker.validateDatabase" . }}
 {{- include "tracker.validateAuth" . }}
+{{- include "tracker.validateScheduler" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -90,6 +91,13 @@ spec:
             {{- if .Values.app.oidc.clientId }}
             - name: AUTH_OIDC_CLIENT_ID
               value: {{ .Values.app.oidc.clientId | quote }}
+            {{- end }}
+            {{- if include "tracker.schedulerSecretConfigured" . }}
+            - name: SCHEDULER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tracker.schedulerSecretName" . | quote }}
+                  key: {{ .Values.recurringScheduler.secretKey | quote }}
             {{- end }}
           livenessProbe:
             httpGet:
