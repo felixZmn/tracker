@@ -1,4 +1,4 @@
-import { Prisma, type RecurringDefinition } from "@prisma/client";
+import { Prisma, type RecurringDefinition, type PrismaClient } from "@prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
@@ -25,12 +25,13 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 export type CreateRecurringInput = {
-  kind: "income" | "expense";
+  kind: "income" | "expense" | "transfer";
   title: string;
   description?: string | null;
   amountMinor: string | number | bigint;
   accountId: string;
-  categoryId: string;
+  categoryId?: string | null;
+  transferToAccountId?: string | null;
   householdId?: string | null;
   ownerUserId?: string | null;
   dayOfMonth: number;
@@ -39,11 +40,13 @@ export type CreateRecurringInput = {
 };
 
 export type PatchRecurringInput = {
+  kind?: "income" | "expense" | "transfer";
   title?: string;
   description?: string | null;
   amountMinor?: string | number | bigint;
   accountId?: string;
-  categoryId?: string;
+  categoryId?: string | null;
+  transferToAccountId?: string | null;
   dayOfMonth?: number;
   active?: boolean;
   ownerUserId?: string | null;
@@ -157,6 +160,75 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
     }
   }
 
+  if (input.kind === "transfer") {
+    if (input.householdId) {
+      throw new ServiceError("validation_error", "Recurring transfers must be personal");
+    }
+    if (isProxy) {
+      throw new ServiceError(
+        "validation_error",
+        "Recurring transfers cannot designate another owner",
+      );
+    }
+    if (input.splitOverride) {
+      throw new ServiceError("validation_error", "splitOverride is not allowed for transfers");
+    }
+    const transferToAccountId = input.transferToAccountId?.trim();
+    if (!transferToAccountId) {
+      throw new ServiceError("validation_error", "transferToAccountId is required for transfers");
+    }
+    if (transferToAccountId === input.accountId) {
+      throw new ServiceError("validation_error", "fromAccountId and toAccountId must differ");
+    }
+    if (input.categoryId) {
+      throw new ServiceError("validation_error", "categoryId is not allowed for transfers");
+    }
+
+    return prisma.$transaction(async (db) => {
+      const owner = await db.user.findUniqueOrThrow({ where: { id: actorUserId } });
+      if (!owner.currency) {
+        throw new ServiceError("validation_error", "Set your currency before creating recurring");
+      }
+
+      const fromAccount = await assertActiveAccountForUser(db, input.accountId, actorUserId);
+      const toAccount = await assertActiveAccountForUser(
+        db,
+        transferToAccountId,
+        actorUserId,
+        ARCHIVED_TRANSFER_TO_WARNING,
+      );
+      if (fromAccount.currency !== toAccount.currency) {
+        throw new ServiceError("validation_error", "Accounts must share the same currency");
+      }
+      if (fromAccount.currency !== owner.currency) {
+        throw new ServiceError("validation_error", "Account currency mismatch");
+      }
+
+      return db.recurringDefinition.create({
+        data: {
+          userId: actorUserId,
+          createdByUserId: actorUserId,
+          updatedByUserId: actorUserId,
+          kind: "transfer",
+          title,
+          description: description ?? null,
+          amountMinor,
+          currency: owner.currency,
+          accountId: fromAccount.id,
+          transferToAccountId: toAccount.id,
+          categoryId: null,
+          householdId: null,
+          dayOfMonth,
+          active,
+        },
+      });
+    });
+  }
+
+  if (!input.categoryId) {
+    throw new ServiceError("validation_error", "categoryId is required");
+  }
+
   return prisma.$transaction(async (db) => {
     if (isProxy && input.householdId) {
       await assertActiveCoMembers(actorUserId, ownerUserId, input.householdId);
@@ -167,25 +239,14 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
       throw new ServiceError("validation_error", "Set your currency before creating recurring");
     }
 
-    const account = await db.account.findFirst({
-      where: { id: input.accountId, userId: ownerUserId, archivedAt: null },
-    });
-    if (!account) {
-      throw new ServiceError("not_found", "Account not found");
-    }
-    if (account.currency !== owner.currency) {
-      throw new ServiceError("validation_error", "Account currency mismatch");
-    }
+    const account = await assertActiveAccountForUser(db, input.accountId, ownerUserId);
 
-    const category = await db.category.findFirst({
-      where: { id: input.categoryId, userId: ownerUserId, archivedAt: null },
-    });
-    if (!category) {
-      throw new ServiceError("not_found", "Category not found");
-    }
-    if (category.kind !== input.kind) {
-      throw new ServiceError("validation_error", "Category kind must match recurring kind");
-    }
+    const category = await assertActiveCategoryForUser(
+      db,
+      input.categoryId!,
+      ownerUserId,
+      input.kind,
+    );
 
     let householdId: string | null = null;
     if (input.householdId) {
@@ -238,16 +299,28 @@ export async function patchRecurringDefinition(
 ) {
   const existing = await getRecurringForAuthz(actorUserId, definitionId);
 
+  if (input.kind !== undefined && input.kind !== existing.kind) {
+    throw new ServiceError("validation_error", "Recurring kind cannot be changed on edit");
+  }
+
+  if (input.householdId !== undefined) {
+    const requested = input.householdId ?? null;
+    const stored = existing.householdId ?? null;
+    if (requested !== stored) {
+      throw new ServiceError("validation_error", "Household scope cannot be changed on edit");
+    }
+  }
+
   const data: {
     title?: string;
     description?: string | null;
     amountMinor?: bigint;
     accountId?: string;
-    categoryId?: string;
+    categoryId?: string | null;
+    transferToAccountId?: string | null;
     dayOfMonth?: number;
     active?: boolean;
     userId?: string;
-    householdId?: string | null;
     splitOverride?: ShareBpsInput[] | null;
     updatedByUserId: string;
   } = { updatedByUserId: actorUserId };
@@ -279,7 +352,7 @@ export async function patchRecurringDefinition(
     if (!ownerUserId) {
       throw new ServiceError("validation_error", "ownerUserId is required");
     }
-    const householdId = input.householdId !== undefined ? input.householdId : existing.householdId;
+    const householdId = existing.householdId;
 
     if (
       existing.kind === "income" &&
@@ -316,26 +389,60 @@ export async function patchRecurringDefinition(
       );
     }
 
-    const accountId = input.accountId ?? existing.accountId;
-    const account = await db.account.findFirst({
-      where: { id: accountId, userId: ownerUserId, archivedAt: null },
-    });
-    if (!account) {
-      throw new ServiceError("not_found", "Account not found");
-    }
-    if (account.currency !== owner.currency) {
-      throw new ServiceError("validation_error", "Account currency mismatch");
-    }
+    if (existing.kind === "transfer") {
+      const fromAccountId = input.accountId ?? existing.accountId;
+      const toAccountId = input.transferToAccountId ?? existing.transferToAccountId;
+      if (!toAccountId) {
+        throw new ServiceError("validation_error", "transferToAccountId is required for transfers");
+      }
+      if (fromAccountId === toAccountId) {
+        throw new ServiceError("validation_error", "fromAccountId and toAccountId must differ");
+      }
 
-    const categoryId = input.categoryId ?? existing.categoryId;
-    const category = await db.category.findFirst({
-      where: { id: categoryId, userId: ownerUserId, archivedAt: null },
-    });
-    if (!category) {
-      throw new ServiceError("not_found", "Category not found");
-    }
-    if (category.kind !== existing.kind) {
-      throw new ServiceError("validation_error", "Category kind must match recurring kind");
+      const fromAccount = await assertActiveAccountForUser(db, fromAccountId, ownerUserId);
+      const toAccount = await assertActiveAccountForUser(
+        db,
+        toAccountId,
+        ownerUserId,
+        ARCHIVED_TRANSFER_TO_WARNING,
+      );
+      if (fromAccount.currency !== toAccount.currency) {
+        throw new ServiceError("validation_error", "Accounts must share the same currency");
+      }
+      if (fromAccount.currency !== owner.currency) {
+        throw new ServiceError("validation_error", "Account currency mismatch");
+      }
+
+      if (input.accountId !== undefined || ownerUserId !== existing.userId) {
+        data.accountId = fromAccount.id;
+      }
+      if (input.transferToAccountId !== undefined || ownerUserId !== existing.userId) {
+        data.transferToAccountId = toAccount.id;
+      }
+    } else {
+      const accountId = input.accountId ?? existing.accountId;
+      const account = await assertActiveAccountForUser(db, accountId, ownerUserId);
+      if (account.currency !== owner.currency) {
+        throw new ServiceError("validation_error", "Account currency mismatch");
+      }
+
+      const categoryId = input.categoryId ?? existing.categoryId;
+      if (!categoryId) {
+        throw new ServiceError("validation_error", "categoryId is required");
+      }
+      const category = await assertActiveCategoryForUser(
+        db,
+        categoryId,
+        ownerUserId,
+        existing.kind as "income" | "expense",
+      );
+
+      if (input.accountId !== undefined || ownerUserId !== existing.userId) {
+        data.accountId = account.id;
+      }
+      if (input.categoryId !== undefined || ownerUserId !== existing.userId) {
+        data.categoryId = category.id;
+      }
     }
 
     if (householdId) {
@@ -355,18 +462,6 @@ export async function patchRecurringDefinition(
 
     if (ownerUserId !== existing.userId) {
       data.userId = ownerUserId;
-    }
-    if (input.accountId !== undefined || ownerUserId !== existing.userId) {
-      data.accountId = account.id;
-    }
-    if (input.categoryId !== undefined || ownerUserId !== existing.userId) {
-      data.categoryId = category.id;
-    }
-    if (input.householdId !== undefined) {
-      data.householdId = householdId;
-      if (householdId === null && input.splitOverride === undefined) {
-        data.splitOverride = null;
-      }
     }
     if (input.splitOverride !== undefined) {
       if (input.splitOverride !== null) {
@@ -412,22 +507,76 @@ const ARCHIVED_ACCOUNT_WARNING =
   "Linked account is archived. Restore the account or choose another.";
 const ARCHIVED_CATEGORY_WARNING =
   "Linked category is archived. Restore the category or choose another.";
+const ARCHIVED_TRANSFER_TO_WARNING =
+  "Transfer destination account is archived. Restore the account or choose another.";
+
+async function assertActiveAccountForUser(
+  db: Prisma.TransactionClient,
+  accountId: string,
+  userId: string,
+  archivedMessage = ARCHIVED_ACCOUNT_WARNING,
+) {
+  const account = await db.account.findFirst({
+    where: { id: accountId, userId },
+  });
+  if (!account) {
+    throw new ServiceError("not_found", "Account not found");
+  }
+  if (account.archivedAt) {
+    throw new ServiceError("validation_error", archivedMessage);
+  }
+  return account;
+}
+
+async function assertActiveCategoryForUser(
+  db: Prisma.TransactionClient,
+  categoryId: string,
+  userId: string,
+  expectedKind: "income" | "expense",
+) {
+  const category = await db.category.findFirst({
+    where: { id: categoryId, userId },
+  });
+  if (!category) {
+    throw new ServiceError("not_found", "Category not found");
+  }
+  if (category.archivedAt) {
+    throw new ServiceError("validation_error", ARCHIVED_CATEGORY_WARNING);
+  }
+  if (category.kind !== expectedKind) {
+    throw new ServiceError("validation_error", "Category kind must match recurring kind");
+  }
+  return category;
+}
 
 async function archivedLinkWarning(
   db: Prisma.TransactionClient,
-  definition: Pick<RecurringDefinition, "accountId" | "categoryId">,
+  definition: Pick<
+    RecurringDefinition,
+    "kind" | "accountId" | "categoryId" | "transferToAccountId"
+  >,
 ): Promise<string | null> {
-  const [account, category] = await Promise.all([
-    db.account.findUnique({
-      where: { id: definition.accountId },
-      select: { archivedAt: true },
-    }),
-    db.category.findUnique({
-      where: { id: definition.categoryId },
-      select: { archivedAt: true },
-    }),
-  ]);
+  const account = await db.account.findUnique({
+    where: { id: definition.accountId },
+    select: { archivedAt: true },
+  });
   if (account?.archivedAt) return ARCHIVED_ACCOUNT_WARNING;
+
+  if (definition.kind === "transfer") {
+    if (!definition.transferToAccountId) return ARCHIVED_TRANSFER_TO_WARNING;
+    const toAccount = await db.account.findUnique({
+      where: { id: definition.transferToAccountId },
+      select: { archivedAt: true },
+    });
+    if (toAccount?.archivedAt) return ARCHIVED_TRANSFER_TO_WARNING;
+    return null;
+  }
+
+  if (!definition.categoryId) return ARCHIVED_CATEGORY_WARNING;
+  const category = await db.category.findUnique({
+    where: { id: definition.categoryId },
+    select: { archivedAt: true },
+  });
   if (category?.archivedAt) return ARCHIVED_CATEGORY_WARNING;
   return null;
 }
@@ -447,7 +596,7 @@ type MonthProcessResult = {
 export async function processDueMonthsForDefinition(
   definition: RecurringDefinition,
   now: Date,
-  db: Prisma.TransactionClient = prisma,
+  db: PrismaClient = prisma,
 ): Promise<MonthProcessResult> {
   const currentMonth = utcYearMonth(now);
   const previousMonth = addUtcMonths(currentMonth, -1);
@@ -523,24 +672,42 @@ export async function processDueMonthsForDefinition(
         }
 
         const createdByUserId = definition.createdByUserId;
-        const txRow = await tx.transaction.create({
-          data: {
-            userId: definition.userId,
-            createdByUserId,
-            updatedByUserId: createdByUserId,
-            createdViaProxy: createdByUserId !== definition.userId,
-            accountId: definition.accountId,
-            categoryId: definition.categoryId,
-            type: definition.kind,
-            title: definition.title,
-            description: definition.description,
-            amountMinor: definition.amountMinor,
-            currency: definition.currency,
-            effectiveAt: occurrence,
-            householdId: definition.householdId,
-            splitOverride: definition.splitOverride ?? undefined,
-          },
-        });
+        const txData =
+          definition.kind === "transfer"
+            ? {
+                userId: definition.userId,
+                createdByUserId,
+                updatedByUserId: createdByUserId,
+                createdViaProxy: false,
+                accountId: definition.accountId,
+                transferToAccountId: definition.transferToAccountId!,
+                categoryId: null,
+                type: "transfer" as const,
+                title: definition.title,
+                description: definition.description,
+                amountMinor: definition.amountMinor,
+                currency: definition.currency,
+                effectiveAt: occurrence,
+                householdId: null,
+              }
+            : {
+                userId: definition.userId,
+                createdByUserId,
+                updatedByUserId: createdByUserId,
+                createdViaProxy: createdByUserId !== definition.userId,
+                accountId: definition.accountId,
+                categoryId: definition.categoryId!,
+                type: definition.kind as "income" | "expense",
+                title: definition.title,
+                description: definition.description,
+                amountMinor: definition.amountMinor,
+                currency: definition.currency,
+                effectiveAt: occurrence,
+                householdId: definition.householdId,
+                splitOverride: definition.splitOverride ?? undefined,
+              };
+
+        const txRow = await tx.transaction.create({ data: txData });
 
         await tx.recurringOccurrence.create({
           data: {

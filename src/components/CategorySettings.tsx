@@ -16,7 +16,6 @@ export function CategorySettings({ initialCategories }: CategorySettingsProps) {
   const [helpText, setHelpText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [openHelpId, setOpenHelpId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editHelp, setEditHelp] = useState("");
@@ -137,47 +136,36 @@ export function CategorySettings({ initialCategories }: CategorySettingsProps) {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="font-medium text-ink">{c.name}</span>
-                  <span className="text-xs capitalize text-muted">{c.kind}</span>
-                  {c.helpText ? (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="font-medium text-ink">{c.name}</span>
+                    <span className="text-xs capitalize text-muted">{c.kind}</span>
+                  </div>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      aria-label={`Help for ${c.name}`}
-                      title="Show help"
-                      onClick={() =>
-                        setOpenHelpId((id) => (id === c.id ? null : c.id))
-                      }
-                      className="rounded border border-line px-1.5 py-0.5 text-xs text-muted hover:text-ink"
+                      disabled={pending}
+                      onClick={() => startEdit(c)}
+                      className="text-xs text-accent hover:underline disabled:opacity-50"
                     >
-                      Info
+                      Edit
                     </button>
-                  ) : null}
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => archiveCategory(c.id)}
+                      className="text-xs text-muted hover:text-danger disabled:opacity-50"
+                    >
+                      Archive
+                    </button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => startEdit(c)}
-                    className="text-xs text-accent hover:underline disabled:opacity-50"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => archiveCategory(c.id)}
-                    className="text-xs text-muted hover:text-danger disabled:opacity-50"
-                  >
-                    Archive
-                  </button>
-                </div>
+                {c.helpText ? (
+                  <p className="mt-1 text-xs text-muted">{c.helpText}</p>
+                ) : null}
               </div>
             )}
-            {openHelpId === c.id && c.helpText ? (
-              <p className="mt-2 text-xs text-muted">{c.helpText}</p>
-            ) : null}
           </li>
         ))}
         {categories.length === 0 ? (
