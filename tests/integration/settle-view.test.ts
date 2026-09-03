@@ -50,10 +50,25 @@ describe.skipIf(!hasDb)("settle view composition", () => {
       effectiveAt,
       householdId: hh.id,
     });
+    await createTransaction(a.user.id, {
+      type: "income",
+      title: "Rent refund",
+      amountMinor: "4000",
+      accountId: a.account.id,
+      categoryId: a.incomeCat.id,
+      effectiveAt,
+      householdId: hh.id,
+    });
 
     const live = await getWhoOwesWhom(a.user.id, hh.id, yearMonth);
     expect(live.status).toBe("live");
-    expect(live.obligations.length).toBeGreaterThan(0);
+    expect(live.obligations).toEqual([
+      expect.objectContaining({
+        fromUserId: b.user.id,
+        toUserId: a.user.id,
+        amountMinor: 3000n,
+      }),
+    ]);
     const liveSerialized = live.obligations.map((o) => ({
       fromUserId: o.fromUserId,
       toUserId: o.toUserId,
@@ -72,6 +87,13 @@ describe.skipIf(!hasDb)("settle view composition", () => {
     ).rejects.toMatchObject({ code: "forbidden" });
 
     const posted = await settleHouseholdMonth(a.user.id, hh.id, yearMonth);
+    expect(
+      posted.transfers.map((t) => ({
+        fromUserId: t.fromUserId,
+        toUserId: t.toUserId,
+        amountMinor: t.amountMinor,
+      })),
+    ).toEqual(liveSerialized);
     expect(posted.transfers.map((t) => t.amountMinor).sort()).toEqual(
       liveSerialized.map((o) => o.amountMinor).sort(),
     );

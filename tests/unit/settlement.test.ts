@@ -10,6 +10,7 @@ describe("settlement", () => {
     // Alice pays 100; 50/50 with Bob → Alice net +50, Bob net -50
     const nets = computeMemberNets([
       {
+        type: "expense",
         payerUserId: "alice",
         amountMinor: 100n,
         shares: [
@@ -27,6 +28,7 @@ describe("settlement", () => {
   it("produces pairwise Bob→Alice for the equal-split case", () => {
     const obligations = computeSettlementObligations([
       {
+        type: "expense",
         payerUserId: "alice",
         amountMinor: 100n,
         shares: [
@@ -47,6 +49,7 @@ describe("settlement", () => {
     // Bob: paid 40 owed 70 → net -30
     const obligations = computeSettlementObligations([
       {
+        type: "expense",
         payerUserId: "alice",
         amountMinor: 100n,
         shares: [
@@ -55,6 +58,7 @@ describe("settlement", () => {
         ],
       },
       {
+        type: "expense",
         payerUserId: "bob",
         amountMinor: 40n,
         shares: [
@@ -74,6 +78,7 @@ describe("settlement", () => {
     // Alice net -30, Bob net -30, Carol net +60
     const nets = computeMemberNets([
       {
+        type: "expense",
         payerUserId: "carol",
         amountMinor: 90n,
         shares: [
@@ -106,5 +111,33 @@ describe("settlement", () => {
 
   it("returns empty obligations when already settled", () => {
     expect(netsToPairwiseObligations([{ userId: "a", netMinor: 0n }])).toEqual([]);
+  });
+
+  it("nets shared income as the inverse of a household expense", () => {
+    // Alice pays 100 and receives a shared 40 refund; Bob owes Alice 30.
+    const obligations = computeSettlementObligations([
+      {
+        type: "expense",
+        payerUserId: "alice",
+        amountMinor: 100n,
+        shares: [
+          { userId: "alice", shareBps: 5000 },
+          { userId: "bob", shareBps: 5000 },
+        ],
+      },
+      {
+        type: "income",
+        payerUserId: "alice",
+        amountMinor: 40n,
+        shares: [
+          { userId: "alice", shareBps: 5000 },
+          { userId: "bob", shareBps: 5000 },
+        ],
+      },
+    ]);
+
+    expect(obligations).toEqual([
+      { fromUserId: "bob", toUserId: "alice", amountMinor: 30n },
+    ]);
   });
 });

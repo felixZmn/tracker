@@ -6,6 +6,8 @@
 import { allocateByShareBps, type ShareInput } from "./split";
 
 export type SettlementTxInput = {
+  /** Transaction type determines whether the ledger owner paid or received money. */
+  type: "income" | "expense";
   payerUserId: string;
   amountMinor: bigint;
   /** Effective split for this transaction (override or historized default). */
@@ -40,10 +42,11 @@ export function computeMemberNets(transactions: SettlementTxInput[]): MemberNet[
     if (tx.amountMinor <= 0n) {
       throw new Error("transaction amountMinor must be > 0");
     }
-    touch(paid, tx.payerUserId, tx.amountMinor);
+    const sign = tx.type === "income" ? -1n : 1n;
+    touch(paid, tx.payerUserId, sign * tx.amountMinor);
     const allocated = allocateByShareBps(tx.amountMinor, tx.shares);
     for (const a of allocated) {
-      touch(owed, a.userId, a.amountMinor);
+      touch(owed, a.userId, sign * a.amountMinor);
     }
   }
 

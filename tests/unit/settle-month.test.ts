@@ -5,6 +5,7 @@ describe("settle month fixtures", () => {
   it("nets to zero with pairwise obligations", () => {
     const obligations = computeSettlementObligations([
       {
+        type: "expense",
         payerUserId: "alice",
         amountMinor: 10000n,
         shares: [

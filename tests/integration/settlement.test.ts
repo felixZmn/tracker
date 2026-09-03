@@ -88,4 +88,45 @@ describe("settlement", () => {
       code: "validation_error",
     });
   });
+
+  it("settles shared household income as a refund against expenses", async () => {
+    const a = await createTestUser("se");
+    const b = await createTestUser("sf");
+    userIds.push(a.user.id, b.user.id);
+    const hh = await createHousehold(a.user.id, { name: "Refund", currency: "EUR" });
+    const invite = await createInvite(a.user.id, hh.id, b.user.email!);
+    await acceptInvite(b.user.id, invite.id, equalShares([a.user.id, b.user.id]));
+
+    const effectiveAt = new Date();
+    const yearMonth = `${effectiveAt.getUTCFullYear()}-${String(
+      effectiveAt.getUTCMonth() + 1,
+    ).padStart(2, "0")}`;
+    await createTransaction(a.user.id, {
+      type: "expense",
+      title: "Groceries",
+      amountMinor: "10000",
+      accountId: a.account.id,
+      categoryId: a.expenseCat.id,
+      effectiveAt,
+      householdId: hh.id,
+    });
+    await createTransaction(a.user.id, {
+      type: "income",
+      title: "Groceries refund",
+      amountMinor: "4000",
+      accountId: a.account.id,
+      categoryId: a.incomeCat.id,
+      effectiveAt,
+      householdId: hh.id,
+    });
+
+    const settled = await settleHouseholdMonth(a.user.id, hh.id, yearMonth);
+    expect(settled.transfers).toEqual([
+      expect.objectContaining({
+        fromUserId: b.user.id,
+        toUserId: a.user.id,
+        amountMinor: "3000",
+      }),
+    ]);
+  });
 });

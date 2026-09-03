@@ -64,6 +64,7 @@ export async function getWhoOwesWhom(
     const shares =
       override ?? (await getEffectiveShares(householdId, tx.effectiveAt));
     settlementInputs.push({
+      type: tx.type as "income" | "expense",
       payerUserId: tx.userId,
       amountMinor: tx.amountMinor,
       shares,
