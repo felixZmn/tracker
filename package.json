@@ -30,7 +30,7 @@
     "@prisma/client": "^6.19.3",
     "d3-sankey": "^0.12.3",
     "next": "15.5.23",
-    "next-auth": "5.0.0-beta.28",
+    "next-auth": "5.0.0-beta.32",
     "nodemailer": "^9.1.1",
     "prisma": "^6.19.3",
     "react": "19.1.0",
