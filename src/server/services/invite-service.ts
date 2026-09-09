@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Household, HouseholdInvite, User } from "@prisma/client";
+import type { Household, HouseholdInvite, User } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sendMail } from "@/src/server/mail/transport";

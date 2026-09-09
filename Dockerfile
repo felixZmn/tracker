@@ -2,19 +2,19 @@
 # Multi-stage build: hoisted pnpm install inside Docker so Next standalone and
 # Prisma CLI resolve like a normal node_modules tree (no host-side flatten).
 
-FROM node:26-bookworm-slim AS build
+FROM node:26.8.1-bookworm-slim AS build
 
 RUN apt-get update -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
-  && npm install -g pnpm@11.20.0
+  && npm install -g pnpm@12.3.4
 
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY . .
 # Hoisted only for the image build — keeps local workspace pnpm isolated.
-# pnpm 11 reads nodeLinker from pnpm-workspace.yaml (repo .npmrc is credentials-only).
+# pnpm 11+ reads nodeLinker from pnpm-workspace.yaml (repo .npmrc is credentials-only).
 RUN printf '%s\n' \
       'packages:' \
       '  - "."' \
@@ -34,15 +34,8 @@ RUN printf '%s\n' \
   && pnpm build \
   && test -d node_modules/prisma \
   && test -d node_modules/@prisma/client \
-  && test -d node_modules/@prisma/engines \
+  && test -d src/generated/prisma \
   && test ! -L node_modules/next \
-  && if [ ! -f node_modules/.prisma/client/default.js ]; then \
-       generated="$(find node_modules -path '*/.prisma/client/default.js' | head -1)"; \
-       test -n "$generated"; \
-       mkdir -p node_modules/.prisma; \
-       cp -a "$(dirname "$generated")" node_modules/.prisma/client; \
-     fi \
-  && test -f node_modules/.prisma/client/default.js \
   && node <<'EOF'
 const fs = require("fs");
 const path = require("path");
@@ -72,16 +65,12 @@ function copyPkg(name) {
 
 copyPkg("prisma");
 copyPkg("@prisma/client");
-fs.mkdirSync(path.join(destRoot, ".prisma"), { recursive: true });
-fs.cpSync(
-  path.join(srcRoot, ".prisma/client"),
-  path.join(destRoot, ".prisma/client"),
-  { recursive: true },
-);
+copyPkg("@prisma/adapter-pg");
+copyPkg("pg");
 console.log("prisma-runtime packages:", [...seen].sort().join(", "));
 EOF
 
-FROM node:26-bookworm-slim AS runner
+FROM node:26.8.1-bookworm-slim AS runner
 
 RUN apt-get update -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
@@ -101,9 +90,11 @@ COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=build --chown=nextjs:nodejs /app/public ./public
 
-# Prisma schema/migrations + CLI runtime (prisma + transitive deps + generated client)
+# Prisma schema/migrations/config + CLI runtime (prisma + adapter + pg)
 COPY --from=build --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=build --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 COPY --from=build --chown=nextjs:nodejs /app/prisma-runtime/node_modules/ ./node_modules/
+COPY --from=build --chown=nextjs:nodejs /app/src/generated/prisma ./src/generated/prisma
 
 COPY --from=build --chown=nextjs:nodejs /app/scripts/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh

@@ -1,4 +1,4 @@
-import type { CategoryKind } from "@prisma/client";
+import type { CategoryKind } from "@/src/generated/prisma/client";
 
 export type StarterCategoryDef = {
   name: string;

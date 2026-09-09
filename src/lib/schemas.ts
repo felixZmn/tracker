@@ -95,8 +95,8 @@ export const HouseholdMemberSchema = z.object({
 
 export const PendingHouseholdInviteSchema = z.object({
   id: z.string().min(1),
-  inviteeEmail: z.string().email(),
-  expiresAt: z.string().datetime().nullable().optional(),
+  inviteeEmail: z.email(),
+  expiresAt: z.iso.datetime().nullable().optional(),
 });
 
 export const HouseholdRosterSchema = z.object({
@@ -133,7 +133,7 @@ export const TransactionPatchBodySchema = z.object({
   amountMinor: z.union([z.string(), z.number()]).optional(),
   accountId: z.string().min(1).optional(),
   categoryId: z.string().min(1).optional().nullable(),
-  effectiveAt: z.string().datetime().optional(),
+  effectiveAt: z.iso.datetime().optional(),
   householdId: z.string().min(1).optional().nullable(),
   splitOverride: z
     .array(z.object({ userId: z.string(), shareBps: z.number().int() }))

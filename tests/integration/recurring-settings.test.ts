@@ -103,7 +103,6 @@ describe.skipIf(!hasDb)("recurring settings", () => {
 
   it("household owner reassignment succeeds; unauthorized patch/pause/delete denied (SC-006)", async () => {
     const { a, b, hh } = await twoMemberHousehold("rs-authz");
-    const now = new Date();
     const def = await createRecurringDefinition(a.user.id, {
       kind: "expense",
       title: "Shared bill",
@@ -150,7 +149,7 @@ describe.skipIf(!hasDb)("recurring settings", () => {
   });
 
   it("rejects household scope change, archived links, keeps paused on edit", async () => {
-    const { a, b, hh } = await twoMemberHousehold("rs-patch-guards");
+    const { a, hh } = await twoMemberHousehold("rs-patch-guards");
     const def = await createRecurringDefinition(a.user.id, {
       kind: "expense",
       title: "Household rule",

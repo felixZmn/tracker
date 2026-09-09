@@ -1,6 +1,6 @@
 import { prisma } from "@/src/server/db/prisma";
 import { AuthError, requireUser } from "@/src/server/auth/session";
-import type { User } from "@prisma/client";
+import type { User } from "@/src/generated/prisma/client";
 
 /**
  * Require the current user to be an active member of the household.

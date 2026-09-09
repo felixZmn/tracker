@@ -1,4 +1,4 @@
-import type { Household, Prisma } from "@prisma/client";
+import type { Household, Prisma } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";

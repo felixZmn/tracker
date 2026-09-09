@@ -1,11 +1,13 @@
 packages:
   - "."
 
-# Auth.js still peers nodemailer 6–8, but 9.0.1+ is required for CVE-2026-82659.
-# The peer is optional (this app is OIDC-only); we use nodemailer ourselves for invite mail.
+# Auth.js still peers nodemailer 6–8; we use nodemailer ourselves for invite mail (OIDC-only).
+# vite-tsconfig-paths → tsconfck still peers TypeScript 5; TS 6 is API-compatible for tooling.
 peerDependencyRules:
   allowedVersions:
-    nodemailer: ">=9 <10"
+    nodemailer: ">=9"
+    typescript: ">=5"
+
 
 # pnpm 11+: allow lifecycle scripts for packages that need them (Prisma, Next/sharp, etc.)
 allowBuilds:

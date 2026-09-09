@@ -88,10 +88,11 @@ if [ ! -f ./node_modules/prisma/build/index.js ]; then
 fi
 
 # Create the app schema before pinning it on DATABASE_URL (CNPG already has it;
-# bundled Postgres may only have public). Use the URL without schema=.
+# bundled Postgres may only have public). Prisma 7 reads DATABASE_URL from
+# prisma.config.ts (process.env) — --url was removed from db execute.
 echo "Ensuring Prisma schema \"${PRISMA_SCHEMA}\" exists..."
 printf 'CREATE SCHEMA IF NOT EXISTS "%s";\n' "$PRISMA_SCHEMA" \
-  | node ./node_modules/prisma/build/index.js db execute --stdin --url "$DATABASE_URL"
+  | node ./node_modules/prisma/build/index.js db execute --stdin
 
 append_query_param schema "$PRISMA_SCHEMA"
 echo "Prisma schema: ${PRISMA_SCHEMA}"

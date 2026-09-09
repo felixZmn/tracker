@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
         with:
-          version: v4.2.3
+          version: v4.2.4
       - name: Assert tag matches Chart.yaml version
         id: ver
         run: |

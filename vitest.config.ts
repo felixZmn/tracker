@@ -11,6 +11,9 @@ export default defineConfig({
       "tests/chart/**/*.test.ts",
     ],
     globals: false,
+    // Vitest 4 forks harder by default; runAllDueRecurring scans all active
+    // definitions and races with parallel cleanupUser() in other files.
+    fileParallelism: false,
   },
   resolve: {
     alias: {
