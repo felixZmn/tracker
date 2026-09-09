@@ -97,6 +97,33 @@ printf 'CREATE SCHEMA IF NOT EXISTS "%s";\n' "$PRISMA_SCHEMA" \
 append_query_param schema "$PRISMA_SCHEMA"
 echo "Prisma schema: ${PRISMA_SCHEMA}"
 
+# CNPG / managed Postgres reject cleartext (28000 → Prisma P1010). Pin TLS for
+# non-local hosts unless the URL or DATABASE_SSLMODE already chose a mode.
+# Bundled Bitnami sets DATABASE_SSLMODE=disable.
+db_host="$(
+  DATABASE_URL="$DATABASE_URL" node -e '
+    const raw = process.env.DATABASE_URL || "";
+    try {
+      const u = new URL(raw.replace(/^postgres(ql)?:/i, "http:"));
+      process.stdout.write(decodeURIComponent(u.hostname || ""));
+    } catch {}
+  '
+)"
+sslmode_env="$(printf '%s' "${DATABASE_SSLMODE:-${PGSSLMODE:-}}" | tr '[:upper:]' '[:lower:]')"
+case "${DATABASE_URL}" in
+  *\?sslmode=*|*[\&]sslmode=*) ;;
+  *)
+    if [ -n "$sslmode_env" ]; then
+      append_query_param sslmode "$sslmode_env"
+    else
+      case "$db_host" in
+        localhost|127.0.0.1|::1|"") ;;
+        *) append_query_param sslmode require ;;
+      esac
+    fi
+    ;;
+esac
+
 echo "Running prisma migrate deploy..."
 node ./node_modules/prisma/build/index.js migrate deploy
 

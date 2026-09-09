@@ -38,6 +38,8 @@ grep -q 'type: ClusterIP' "${OUT}/default.yaml" || fail "Service not ClusterIP"
 grep -q 'kind: Ingress' "${OUT}/default.yaml" && fail "unexpected Ingress on defaults"
 grep -q 'kind: HTTPRoute' "${OUT}/default.yaml" && fail "unexpected HTTPRoute on defaults"
 grep -qi 'postgresql\|Postgres' "${OUT}/default.yaml" || fail "expected postgresql subchart resources"
+grep -q 'name: DATABASE_SSLMODE' "${OUT}/default.yaml" || fail "bundled DB missing DATABASE_SSLMODE"
+grep -q 'value: "disable"' "${OUT}/default.yaml" || fail "bundled Bitnami should disable TLS"
 pass "defaults"
 
 echo "==> ingress only"
@@ -116,6 +118,8 @@ grep -A4 'name: DATABASE_URL' "${OUT}/crunchy.yaml" | grep -q 'name: "tracker-pg
 grep -A4 'name: DATABASE_URL' "${OUT}/crunchy.yaml" | grep -q 'key: "uri"' || fail "Crunchy DB URI key missing"
 grep -q 'name: PRISMA_SCHEMA_NAME' "${OUT}/crunchy.yaml" || fail "Crunchy schema override missing"
 grep -q 'value: "tracker"' "${OUT}/crunchy.yaml" || fail "Crunchy schema value missing"
+grep -q 'name: DATABASE_SSLMODE' "${OUT}/crunchy.yaml" || fail "Crunchy DATABASE_SSLMODE missing"
+grep -q 'value: "require"' "${OUT}/crunchy.yaml" || fail "Crunchy should require TLS"
 pass "Crunchy PGO"
 
 echo "==> incomplete auth must fail"

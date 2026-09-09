@@ -56,6 +56,8 @@ AUTH_ENV=(
   -e AUTH_OIDC_CLIENT_SECRET=client-secret
   -e AUTH_URL=https://tracker.example
   -e "DATABASE_URL=postgresql://${PG_USER}:${PG_PASS}@${PG_NAME}:5432/${DB_NAME}"
+  # Plain docker Postgres has no TLS; production CNPG gets sslmode via chart/entrypoint.
+  -e DATABASE_SSLMODE=disable
 )
 
 run_entrypoint() {
