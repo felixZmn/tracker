@@ -50,6 +50,9 @@ spec:
                   name: {{ include "tracker.postgresql.host" . | quote }}
                   {{- end }}
                   key: password
+            # Bundled Bitnami Postgres is cleartext in-cluster.
+            - name: DATABASE_SSLMODE
+              value: "disable"
             {{- else }}
             - name: DATABASE_URL
               valueFrom:
@@ -60,6 +63,9 @@ spec:
             - name: PRISMA_SCHEMA_NAME
               value: {{ .Values.externalDatabase.schema | quote }}
             {{- end }}
+            # CNPG / Crunchy / cloud Postgres require TLS (hostssl).
+            - name: DATABASE_SSLMODE
+              value: {{ .Values.externalDatabase.sslmode | default "require" | quote }}
             {{- end }}
             {{- if .Values.app.existingSecret }}
             - name: AUTH_SECRET

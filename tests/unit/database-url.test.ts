@@ -1,9 +1,32 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
   databaseRole,
   withPrismaSchema,
 } from "@/src/server/db/database-url";
 import { poolConfigFromDatabaseUrl } from "@/src/server/db/prisma";
+
+const prevSsl = {
+  DATABASE_SSLMODE: process.env.DATABASE_SSLMODE,
+  PGSSLMODE: process.env.PGSSLMODE,
+};
+
+beforeEach(() => {
+  delete process.env.DATABASE_SSLMODE;
+  delete process.env.PGSSLMODE;
+});
+
+afterEach(() => {
+  if (prevSsl.DATABASE_SSLMODE === undefined) {
+    delete process.env.DATABASE_SSLMODE;
+  } else {
+    process.env.DATABASE_SSLMODE = prevSsl.DATABASE_SSLMODE;
+  }
+  if (prevSsl.PGSSLMODE === undefined) {
+    delete process.env.PGSSLMODE;
+  } else {
+    process.env.PGSSLMODE = prevSsl.PGSSLMODE;
+  }
+});
 
 describe("databaseRole", () => {
   it("reads the role from a postgres URI", () => {
@@ -71,9 +94,16 @@ describe("poolConfigFromDatabaseUrl", () => {
     expect(pool.ssl).toEqual({ rejectUnauthorized: false });
   });
 
-  it("leaves remote URLs cleartext unless sslmode is set (Bitnami in-cluster)", () => {
+  it("enables TLS for non-local hosts (CNPG hostssl)", () => {
     const { pool } = poolConfigFromDatabaseUrl(
-      "postgresql://tracker:p@tracker-postgresql:5432/db?schema=public",
+      "postgresql://tracker:p@tracker-primary.tracker.svc:5432/db?schema=tracker",
+    );
+    expect(pool.ssl).toEqual({ rejectUnauthorized: false });
+  });
+
+  it("honors sslmode=disable for bundled Bitnami cleartext", () => {
+    const { pool } = poolConfigFromDatabaseUrl(
+      "postgresql://tracker:p@tracker-postgresql:5432/db?schema=public&sslmode=disable",
     );
     expect(pool.ssl).toBeUndefined();
   });

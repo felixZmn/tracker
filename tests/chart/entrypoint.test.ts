@@ -32,4 +32,10 @@ describe("container entrypoint", () => {
     );
     expect(entrypoint).toMatch(/AUTH_URL is unset/);
   });
+
+  it("pins sslmode=require for non-local hosts (CNPG hostssl)", () => {
+    expect(entrypoint).toMatch(/append_query_param sslmode/);
+    expect(entrypoint).toMatch(/DATABASE_SSLMODE/);
+    expect(entrypoint).toMatch(/sslmode require/);
+  });
 });

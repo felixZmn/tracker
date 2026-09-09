@@ -13,6 +13,16 @@ function toHttpUrl(databaseUrl: string): URL {
   );
 }
 
+function isLocalDbHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return (
+    h === "localhost" ||
+    h === "127.0.0.1" ||
+    h === "::1" ||
+    h.endsWith(".local")
+  );
+}
+
 /**
  * Build a node-pg Pool config from a Prisma DATABASE_URL.
  *
@@ -21,9 +31,9 @@ function toHttpUrl(databaseUrl: string): URL {
  * the old Rust engine). Strip Prisma-only params and pass schema via adapter
  * options instead.
  *
- * SQLSTATE 28000 ("no pg_hba.conf entry … no encryption") is mapped by the
- * adapter to P1010 DatabaseAccessDenied — the usual symptom when a remote host
- * requires TLS and the client connects in cleartext.
+ * CNPG (and many managed Postgres hosts) reject cleartext with SQLSTATE 28000
+ * ("no pg_hba.conf entry … no encryption"), which the adapter maps to P1010.
+ * Default: TLS on for non-local hosts unless sslmode=disable (bundled Bitnami).
  */
 export function poolConfigFromDatabaseUrl(
   databaseUrl: string,
@@ -38,14 +48,22 @@ export function poolConfigFromDatabaseUrl(
   // Prisma-only — must not reach libpq / node-pg.
   url.searchParams.delete("schema");
 
-  const sslMode = (url.searchParams.get("sslmode") || "").toLowerCase();
-  if (sslMode) {
+  const sslModeFromUrl = (url.searchParams.get("sslmode") || "").toLowerCase();
+  if (sslModeFromUrl) {
     url.searchParams.delete("sslmode");
   }
   const sslFlag = (url.searchParams.get("ssl") || "").toLowerCase();
   if (sslFlag) {
     url.searchParams.delete("ssl");
   }
+
+  const envSsl = (
+    process.env.DATABASE_SSLMODE ||
+    process.env.PGSSLMODE ||
+    ""
+  ).toLowerCase();
+  const sslMode = sslModeFromUrl || envSsl;
+  const host = decodeURIComponent(url.hostname || "");
 
   const pool: PoolConfig = {
     connectionString: url.toString().replace(/^http:/i, "postgresql:"),
@@ -54,16 +72,14 @@ export function poolConfigFromDatabaseUrl(
   // Match Prisma 6 engine behavior: do not fail on untrusted certs unless the
   // URL explicitly asks for full verification.
   // https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7#ssl-certificate-validation-changes
-  //
-  // Note: do NOT auto-enable TLS for every non-local host — in-cluster Bitnami
-  // Postgres is cleartext. Remote hosts that require encryption should set
-  // `sslmode=require` (or `ssl=true`) on DATABASE_URL; cleartext against a
-  // hostssl-only server becomes SQLSTATE 28000 → P1010 DatabaseAccessDenied.
-  const wantsSsl =
+  const explicitDisable = sslMode === "disable";
+  const explicitEnable =
     (sslMode && sslMode !== "disable") ||
     sslFlag === "true" ||
     sslFlag === "1" ||
     sslFlag === "require";
+  const wantsSsl =
+    !explicitDisable && (explicitEnable || !isLocalDbHost(host));
 
   if (wantsSsl) {
     pool.ssl =

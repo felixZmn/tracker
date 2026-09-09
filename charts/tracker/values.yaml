@@ -65,6 +65,8 @@ externalDatabase:
   database: tracker
   # Prisma schema name. Empty = DB role name from DATABASE_URL (CNPG/Crunchy auto-user-schema compatible).
   schema: ""
+  # node-pg / Prisma 7: CNPG rejects cleartext ("no encryption" → P1010). Use disable only for cleartext hosts.
+  sslmode: require
 
 app:
   existingSecret: ""
