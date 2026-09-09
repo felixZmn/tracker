@@ -1,4 +1,4 @@
-import type { Account, Category, RecurringDefinition, Transaction, User } from "@prisma/client";
+import type { Account, Category, RecurringDefinition, Transaction, User } from "@/src/generated/prisma/client";
 
 /** Serialize bigint minor units as decimal strings for JSON APIs. */
 export function moneyToString(amountMinor: bigint): string {

@@ -14,6 +14,10 @@ describe("container entrypoint", () => {
     expect(entrypoint).toMatch(/append_query_param schema/);
     expect(entrypoint).toMatch(/CREATE SCHEMA IF NOT EXISTS/);
     expect(entrypoint).toMatch(
+      /node \.\/node_modules\/prisma\/build\/index\.js db execute --stdin/,
+    );
+    expect(entrypoint).not.toMatch(/db execute --stdin --url/);
+    expect(entrypoint).toMatch(
       /node \.\/node_modules\/prisma\/build\/index\.js migrate deploy/,
     );
     expect(entrypoint).toMatch(/exec node server\.js/);

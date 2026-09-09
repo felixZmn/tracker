@@ -1,4 +1,4 @@
-import type { Account } from "@prisma/client";
+import type { Account } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";

@@ -14,7 +14,7 @@ const CreateSchema = z.object({
       shareBps: z.number().int().min(0).max(10000),
     }),
   ),
-  effectiveFrom: z.string().datetime({ offset: true }).optional(),
+  effectiveFrom: z.iso.datetime({ offset: true }).optional(),
 });
 
 export async function GET(

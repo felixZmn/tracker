@@ -23,10 +23,10 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: "24"
+          node-version: "24.21.0"
       - uses: azure/setup-helm@v5
         with:
-          version: v4.2.3
+          version: v4.2.4
 
       - name: Run Renovate
         # Pin major: npm's "latest" dist-tag for `renovate` is still 37.x.

@@ -1,5 +1,5 @@
 import { prisma } from "@/src/server/db/prisma";
-import type { User } from "@prisma/client";
+import type { User } from "@/src/generated/prisma/client";
 
 export type UpsertUserInput = {
   oidcSubject: string;

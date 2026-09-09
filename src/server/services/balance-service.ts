@@ -1,4 +1,4 @@
-import type { Account } from "@prisma/client";
+import type { Account } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import {
   classifyTransactionForAccount,

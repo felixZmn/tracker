@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { serializeTransaction } from "@/src/server/api/serialize";
-import type { Transaction } from "@prisma/client";
+import type { Transaction } from "@/src/generated/prisma/client";
 
 function baseTx(overrides: Partial<Transaction> = {}): Transaction {
   return {

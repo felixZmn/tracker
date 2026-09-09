@@ -1,6 +1,6 @@
 import { auth } from "@/src/server/auth/auth";
 import { prisma } from "@/src/server/db/prisma";
-import type { User } from "@prisma/client";
+import type { User } from "@/src/generated/prisma/client";
 
 export type SessionUser = {
   id: string;

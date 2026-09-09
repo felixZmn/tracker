@@ -1,4 +1,4 @@
-import { Prisma, type RecurringDefinition, type PrismaClient } from "@prisma/client";
+import { Prisma, type RecurringDefinition, type PrismaClient } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";

@@ -1,4 +1,4 @@
-import type { User } from "@prisma/client";
+import type { User } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { CurrencyCodeSchema } from "@/src/lib/schemas";
 import { ServiceError } from "@/src/server/api/service-error";

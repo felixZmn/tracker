@@ -1,4 +1,4 @@
-import type { Prisma, Transaction, TransactionType } from "@prisma/client";
+import type { Prisma, Transaction, TransactionType } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";

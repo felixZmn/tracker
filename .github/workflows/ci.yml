@@ -29,7 +29,7 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: 26.8.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -97,8 +97,8 @@ jobs:
         run: |
           docker run --rm --entrypoint node tracker:ci \
             -e "require('./node_modules/next/dist/server/require-hook.js'); console.log('next-hook-ok')"
-          docker run --rm --entrypoint node tracker:ci \
-            -e "const {PrismaClient}=require('@prisma/client'); new PrismaClient(); console.log('prisma-client-ok')"
+          docker run --rm --entrypoint sh tracker:ci -c \
+            "test -d ./src/generated/prisma && test -f ./prisma.config.ts && echo prisma-generated-ok"
           docker run --rm --entrypoint node tracker:ci \
             ./node_modules/prisma/build/index.js migrate deploy --help
       - name: Entrypoint migrate twice against CNPG-like Postgres
@@ -115,7 +115,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
         with:
-          version: v4.2.3
+          version: v4.2.4
       - name: Helm template matrix
         run: |
           chmod +x tests/chart/helm-template-matrix.sh tests/chart/db-restart-check.sh

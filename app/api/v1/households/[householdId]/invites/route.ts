@@ -5,7 +5,7 @@ import { handleRouteError } from "@/src/server/api/errors";
 import { createInvite } from "@/src/server/services/invite-service";
 
 const BodySchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
 });
 
 export async function POST(
