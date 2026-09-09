@@ -53,7 +53,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.userId = user.id;
           delete token.error;
         } catch (err) {
+          const cause =
+            err &&
+            typeof err === "object" &&
+            "meta" in err &&
+            (err as { meta?: { driverAdapterError?: { cause?: unknown } } }).meta
+              ?.driverAdapterError?.cause;
           console.error("Failed to upsert user on login", err);
+          if (cause) {
+            console.error("Prisma driver adapter cause", cause);
+          }
           delete token.userId;
           token.error = "UpsertUser";
         }
