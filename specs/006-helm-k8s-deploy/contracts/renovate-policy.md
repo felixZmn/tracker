@@ -17,9 +17,9 @@
 
 | Update type | Behavior |
 |-------------|----------|
-| Minor | Automerge when required status checks pass |
-| Patch / bugfix | Automerge when required status checks pass |
-| Major | Open PR only — **no** automerge |
+| Minor | Packed into **one** weekly PR with other non-major updates; automerge when required status checks pass |
+| Patch / bugfix | Packed into that same weekly PR (including non-major security/OSV upgrades); automerge when required status checks pass |
+| Major | Separate PR per major (including major security upgrades) — **no** automerge |
 
 ## Post-merge
 

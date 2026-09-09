@@ -74,7 +74,7 @@
 
 ## Decision: Renovate coverage and automerge
 
-**Decision**: Root `renovate.json` with weekly schedule; enable npm, dockerfile, github-actions, and helm/`helm-values` managers as applicable; `automergeType` for minor/patch when status checks pass; majors require PR review (no automerge). Grouping optional for noise reduction but not required for v1.
+**Decision**: Root `renovate.json` with weekly schedule; enable npm, dockerfile, github-actions, and helm/`helm-values` managers as applicable; pack all minor/patch (including non-major security) into one PR and `automergeType`/`platformAutomerge` when status checks pass; majors require PR review (no automerge, not grouped).
 
 **Rationale**: Clarification — broad dependency surface with safe auto-merge policy.
 

@@ -17,16 +17,25 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v7.0.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7.0.0
+      # Renovate 44 requires Node ^24.11.0 (it refuses to start on Node 26).
+      # pnpm and helm must be on PATH: npx renovate is not a Containerbase image,
+      # so binarySource falls back to "global" and lockfile updates spawn those CLIs.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7.0.0
         with:
           node-version: "24"
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.2.3
 
       - name: Run Renovate
-        run: "npx renovate"
+        # Pin major: npm's "latest" dist-tag for `renovate` is still 37.x.
+        run: npx --yes renovate@44
         env:
           RENOVATE_TOKEN: ${{ secrets.RENOVATE_PAT }}
           RENOVATE_PLATFORM: "github"
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_HOST_RULES: '[{"matchHost":"ghcr.io","username":"${{ github.actor }}","password":"${{ secrets.GHCR_TOKEN }}"}]'
+          RENOVATE_BINARY_SOURCE: "global"
+          RENOVATE_GIT_AUTHOR: "${{ github.actor }} <${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com>"
           LOG_LEVEL: "info"

@@ -1,6 +1,12 @@
 packages:
   - "."
 
+# Auth.js still peers nodemailer 6–8, but 9.0.1+ is required for CVE-2026-82659.
+# The peer is optional (this app is OIDC-only); we use nodemailer ourselves for invite mail.
+peerDependencyRules:
+  allowedVersions:
+    nodemailer: ">=9 <10"
+
 # pnpm 11+: allow lifecycle scripts for packages that need them (Prisma, Next/sharp, etc.)
 allowBuilds:
   "@prisma/client": true
