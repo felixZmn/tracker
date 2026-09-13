@@ -1,5 +1,10 @@
 # Contract: OCI artifacts (ghcr.io)
 
+> **Live producer contract** for image+chart publish is
+> [`specs/017-automated-release-process/contracts/oci-artifacts.md`](../../017-automated-release-process/contracts/oci-artifacts.md)
+> (single tag `vX.Y.Z`). Tables below describe the **006-era dual-tag** path and
+> remain as historical install coordinates only.
+
 ## Image
 
 | Property | Value |
