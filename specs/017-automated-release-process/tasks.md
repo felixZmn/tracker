@@ -26,11 +26,11 @@
 
 **⚠️ CRITICAL**: No user-story workflow work until these scripts exist and fixture tests cover pass/fail
 
-- [ ] T001 Create `scripts/assert-release-tag.sh` that requires tag `vX.Y.Z` (reject `chart-*` and all other names) and `charts/tracker/Chart.yaml` `version` **and** `appVersion` both equal `X.Y.Z`; print `X.Y.Z` on success. Restrict `scripts/parse-git-tag.sh` to the same `vX.Y.Z` / `kind=app` rule, or delete it if nothing else calls it
-- [ ] T002 [P] Create `scripts/assert-tag-is-default-head.sh` that fetches `origin/main` (fallback `origin/master`) and requires `GITHUB_SHA` equal the tip; skip compare when `GITHUB_RUN_ATTEMPT` > 1
-- [ ] T003 Add failing-then-passing fixture tests for T001 in `tests/chart/chart-yaml-gate.test.ts` (match, version-only mismatch, appVersion mismatch, `chart-*` tag, quoted `appVersion`)
-- [ ] T004 [P] Add fixture tests for T002 in `tests/chart/tag-tip-gate.test.ts` covering tip match, tip mismatch, and `GITHUB_RUN_ATTEMPT=2` skip
-- [ ] T005 Delete `scripts/assert-chart-tag-version.sh` after T001 exists (no remaining callers)
+- [X] T001 Create `scripts/assert-release-tag.sh` that requires tag `vX.Y.Z` (reject `chart-*` and all other names) and `charts/tracker/Chart.yaml` `version` **and** `appVersion` both equal `X.Y.Z`; print `X.Y.Z` on success. Restrict `scripts/parse-git-tag.sh` to the same `vX.Y.Z` / `kind=app` rule, or delete it if nothing else calls it
+- [X] T002 [P] Create `scripts/assert-tag-is-default-head.sh` that fetches `origin/main` (fallback `origin/master`) and requires `GITHUB_SHA` equal the tip; skip compare when `GITHUB_RUN_ATTEMPT` > 1
+- [X] T003 Add failing-then-passing fixture tests for T001 in `tests/chart/chart-yaml-gate.test.ts` (match, version-only mismatch, appVersion mismatch, `chart-*` tag, quoted `appVersion`)
+- [X] T004 [P] Add fixture tests for T002 in `tests/chart/tag-tip-gate.test.ts` covering tip match, tip mismatch, and `GITHUB_RUN_ATTEMPT=2` skip
+- [X] T005 Delete `scripts/assert-chart-tag-version.sh` after T001 exists (no remaining callers)
 
 **Checkpoint**: `pnpm exec vitest run tests/chart/chart-yaml-gate.test.ts tests/chart/tag-tip-gate.test.ts` is green; `./scripts/assert-release-tag.sh v<current Chart.yaml>` succeeds on this checkout
 
@@ -44,16 +44,16 @@
 
 ### Tests for User Story 1
 
-- [ ] T006 [P] [US1] Rewrite `tests/chart/tag-driven-release.test.ts` to assert: no `.github/workflows/chart-release.yml`; `ci.yml` still has `v*.*.*` tags and ghcr; **no** `chart-*.*.*` trigger; chart publish (`helm push`) exists in `ci.yml`; no branch `paths:` auto-publish; `assert-release-tag.sh` and `assert-tag-is-default-head.sh` are referenced; image `push` and `helm push` are not enabled for `pull_request` events
+- [X] T006 [P] [US1] Rewrite `tests/chart/tag-driven-release.test.ts` to assert: no `.github/workflows/chart-release.yml`; `ci.yml` still has `v*.*.*` tags and ghcr; **no** `chart-*.*.*` trigger; chart publish (`helm push`) exists in `ci.yml`; no branch `paths:` auto-publish; `assert-release-tag.sh` and `assert-tag-is-default-head.sh` are referenced; image `push` and `helm push` are not enabled for `pull_request` events
 
 ### Implementation for User Story 1
 
-- [ ] T007 [US1] On tag refs in `.github/workflows/ci.yml`, run `scripts/assert-release-tag.sh` **before** registry login / image push (fail the workflow on mismatch; do not echo tokens)
-- [ ] T008 [US1] On tag refs in `.github/workflows/ci.yml`, run `scripts/assert-tag-is-default-head.sh` **before** registry login / image push (same fail / no-token-echo rules as T007)
-- [ ] T009 [US1] Add a `chart` job in `.github/workflows/ci.yml` that `needs: image`, runs only when the ref is `refs/tags/vX.Y.Z`, uses `azure/setup-helm@v5` v4.2.4, re-runs `assert-release-tag.sh`, `sed`s packaged `charts/tracker/values.yaml` `image.registry` / `image.repository` / `image.tag` (`tag: X.Y.Z`), `helm dependency update`, `helm package`, `helm push` to `oci://ghcr.io/<owner>/charts` using `GITHUB_TOKEN` (same login pattern as deleted chart-release)
-- [ ] T010 [US1] Delete `.github/workflows/chart-release.yml`
-- [ ] T011 [US1] Include `tests/chart/tag-driven-release.test.ts`, `tests/chart/chart-yaml-gate.test.ts`, and `tests/chart/tag-tip-gate.test.ts` in the packaging Vitest invocation in `.github/workflows/ci.yml` `app` job
-- [ ] T012 [US1] Deepen tag-job checkout in `.github/workflows/ci.yml` (`fetch-depth: 0` and fetch default branch) so T002 can see `origin/main` or `origin/master`
+- [X] T007 [US1] On tag refs in `.github/workflows/ci.yml`, run `scripts/assert-release-tag.sh` **before** registry login / image push (fail the workflow on mismatch; do not echo tokens)
+- [X] T008 [US1] On tag refs in `.github/workflows/ci.yml`, run `scripts/assert-tag-is-default-head.sh` **before** registry login / image push (same fail / no-token-echo rules as T007)
+- [X] T009 [US1] Add a `chart` job in `.github/workflows/ci.yml` that `needs: image`, runs only when the ref is `refs/tags/vX.Y.Z`, uses `azure/setup-helm@v5` v4.2.4, re-runs `assert-release-tag.sh`, `sed`s packaged `charts/tracker/values.yaml` `image.registry` / `image.repository` / `image.tag` (`tag: X.Y.Z`), `helm dependency update`, `helm package`, `helm push` to `oci://ghcr.io/<owner>/charts` using `GITHUB_TOKEN` (same login pattern as deleted chart-release)
+- [X] T010 [US1] Delete `.github/workflows/chart-release.yml`
+- [X] T011 [US1] Include `tests/chart/tag-driven-release.test.ts`, `tests/chart/chart-yaml-gate.test.ts`, and `tests/chart/tag-tip-gate.test.ts` in the packaging Vitest invocation in `.github/workflows/ci.yml` `app` job
+- [X] T012 [US1] Deepen tag-job checkout in `.github/workflows/ci.yml` (`fetch-depth: 0` and fetch default branch) so T002 can see `origin/main` or `origin/master`
 
 **Checkpoint**: T006 tests pass; `ci.yml` is the only publisher; PR/branch still `push=false` for images; helm-template matrix job unchanged
 
@@ -67,12 +67,12 @@
 
 ### Tests for User Story 2
 
-- [ ] T013 [P] [US2] Extend `tests/chart/chart-yaml-gate.test.ts` with temp git/worktree fixtures for `scripts/assert-chart-yaml-bumped.sh`: chart template change without bump → fail; both fields bumped and equal → pass; app-only files → pass; Chart.yaml-only → pass; `version` bumped but `appVersion` stale → fail
+- [X] T013 [P] [US2] Extend `tests/chart/chart-yaml-gate.test.ts` with temp git/worktree fixtures for `scripts/assert-chart-yaml-bumped.sh`: chart template change without bump → fail; both fields bumped and equal → pass; app-only files → pass; Chart.yaml-only → pass; `version` bumped but `appVersion` stale → fail
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Implement `scripts/assert-chart-yaml-bumped.sh` per `specs/017-automated-release-process/contracts/chart-yaml-gate.md` (diff merge-base…HEAD; ignore `Chart.yaml`, `Chart.lock`, `charts/tracker/charts/**`)
-- [ ] T015 [US2] Invoke `scripts/assert-chart-yaml-bumped.sh` on `pull_request` in the `.github/workflows/ci.yml` `app` job using `github.event.pull_request.base.sha` as merge-base; skip on tag/branch-only events
+- [X] T014 [US2] Implement `scripts/assert-chart-yaml-bumped.sh` per `specs/017-automated-release-process/contracts/chart-yaml-gate.md` (diff merge-base…HEAD; ignore `Chart.yaml`, `Chart.lock`, `charts/tracker/charts/**`)
+- [X] T015 [US2] Invoke `scripts/assert-chart-yaml-bumped.sh` on `pull_request` in the `.github/workflows/ci.yml` `app` job using `github.event.pull_request.base.sha` as merge-base; skip on tag/branch-only events
 
 **Checkpoint**: Chart-touching PRs cannot merge without a Chart.yaml bump; dependency PRs that do not touch `charts/tracker/` stay automerge-eligible
 
@@ -86,13 +86,13 @@
 
 ### Tests for User Story 3
 
-- [ ] T016 [P] [US3] Add an assertion in `tests/chart/helm-template-matrix.sh` that default `image.tag` empty falls back to `.Chart.AppVersion` via `charts/tracker/templates/_helpers.tpl` (already the helper; lock it so it cannot regress)
+- [X] T016 [P] [US3] Add an assertion in `tests/chart/helm-template-matrix.sh` that default `image.tag` empty falls back to `.Chart.AppVersion` via `charts/tracker/templates/_helpers.tpl` (already the helper; lock it so it cannot regress)
 
 ### Implementation for User Story 3
 
-- [ ] T017 [P] [US3] Replace dual-tag **Versioning** in `charts/tracker/README.md` with: bump both Chart.yaml fields, merge to default branch, `git tag vX.Y.Z && git push origin vX.Y.Z`; document retry as workflow re-run
-- [ ] T018 [P] [US3] Update `charts/tracker/templates/NOTES.txt` to drop “separate manual tags (v* / chart-*)”
-- [ ] T019 [P] [US3] Update root `README.md` so releases are described as one `vX.Y.Z` image+chart publish (not merge-auto and not two tags)
+- [X] T017 [P] [US3] Replace dual-tag **Versioning** in `charts/tracker/README.md` with: bump both Chart.yaml fields, merge to default branch, `git tag vX.Y.Z && git push origin vX.Y.Z`; document retry as workflow re-run
+- [X] T018 [P] [US3] Update `charts/tracker/templates/NOTES.txt` to drop “separate manual tags (v* / chart-*)”
+- [X] T019 [P] [US3] Update root `README.md` so releases are described as one `vX.Y.Z` image+chart publish (not merge-auto and not two tags)
 
 **Checkpoint**: Docs match the spec walkthrough; default install still ClusterIP + bundled DB; no new consumer-repo contract; packaged `image.tag: X.Y.Z` is set in the T009 chart job
 
@@ -106,13 +106,13 @@
 
 ### Tests for User Story 4
 
-- [ ] T020 [P] [US4] Extend `tests/chart/tag-driven-release.test.ts` to require: tag concurrency does not cancel in progress; chart job `needs: image`; comments or steps mentioning digest compare / `helm pull` / sha256 of `.tgz` before `helm push`; no `--force` overwrite
+- [X] T020 [P] [US4] Extend `tests/chart/tag-driven-release.test.ts` to require: tag concurrency does not cancel in progress; chart job `needs: image`; comments or steps mentioning digest compare / `helm pull` / sha256 of `.tgz` before `helm push`; no `--force` overwrite
 
 ### Implementation for User Story 4
 
-- [ ] T021 [US4] In `.github/workflows/ci.yml` `image` job on tag: after build, inspect remote `ghcr.io/<owner>/tracker:X.Y.Z`; skip push if digest matches; **fail** if digest differs; push if missing (keep `sha-<short>` on first push). The same skip/fail/push rules apply if another run for `X.Y.Z` is in flight (do not overwrite a different digest)
-- [ ] T022 [US4] In `.github/workflows/ci.yml` `chart` job: `helm pull` existing `X.Y.Z` when present; compare **sha256 of this run’s packaged `.tgz` to the pulled artifact**; skip `helm push` if hashes match; **fail** if they differ; push if missing; do not advertise success if image for this release is unavailable. Concurrent runs for the same `X.Y.Z` MUST use these same skip/fail rules (no overwrite of a different sha256)
-- [ ] T023 [US4] Ensure `chart` job is skipped or fails when `image` failed so a chart cannot be published without a matching image (`needs: image` already; add an explicit image-available check if the skip-push path can leave image missing)
+- [X] T021 [US4] In `.github/workflows/ci.yml` `image` job on tag: after build, inspect remote `ghcr.io/<owner>/tracker:X.Y.Z`; skip push if digest matches; **fail** if digest differs; push if missing (keep `sha-<short>` on first push). The same skip/fail/push rules apply if another run for `X.Y.Z` is in flight (do not overwrite a different digest)
+- [X] T022 [US4] In `.github/workflows/ci.yml` `chart` job: `helm pull` existing `X.Y.Z` when present; compare **sha256 of this run’s packaged `.tgz` to the pulled artifact**; skip `helm push` if hashes match; **fail** if they differ; push if missing; do not advertise success if image for this release is unavailable. Concurrent runs for the same `X.Y.Z` MUST use these same skip/fail rules (no overwrite of a different sha256)
+- [X] T023 [US4] Ensure `chart` job is skipped or fails when `image` failed so a chart cannot be published without a matching image (`needs: image` already; add an explicit image-available check if the skip-push path can leave image missing)
 
 **Checkpoint**: Retry path is same-tag re-run; overwrite of a different `X.Y.Z` is impossible; first-time publish still pushes both
 
@@ -122,12 +122,12 @@
 
 **Purpose**: Keep 006 docs honest; prove quickstart locally; auth packaging and publish rights unchanged
 
-- [ ] T024 [P] Verify `specs/006-helm-k8s-deploy/contracts/oci-artifacts.md` points at `specs/017-automated-release-process/contracts/oci-artifacts.md`; fix the relative link if broken
-- [ ] T025 [P] Keep `tests/integration/packaging-authz.test.ts` and `tests/unit/health.test.ts` in the `.github/workflows/ci.yml` packaging Vitest list (SR-004 / existing SC)
-- [ ] T026 [P] [SR-001 / SC-006] Document in `specs/017-automated-release-process/quickstart.md` a GitHub ruleset that restricts creating `v*` tags to maintainers. (The `pull_request` must-not-publish policy test lives in T006 on `tests/chart/tag-driven-release.test.ts`.)
-- [ ] T027 [SR-005] Add `tests/chart/chart-values-secrets.test.ts` that committed `charts/tracker/values.yaml` (and the chart-job `sed` in `.github/workflows/ci.yml`) does not introduce real DB passwords, OIDC client secrets, or dockerconfigjson payloads — empty/placeholder defaults only. Include this file in the `ci.yml` `app` job Vitest list (after T011)
-- [ ] T028 Run `specs/017-automated-release-process/quickstart.md` sections 1–3 locally (`pnpm exec vitest` gates + `assert-release-tag.sh` against current Chart.yaml) and fix any drift
-- [ ] T029 Confirm `.github/workflows/ci.yml` logs never echo `GITHUB_TOKEN` / helm password (grep the workflow); registry login stays stdin
+- [X] T024 [P] Verify `specs/006-helm-k8s-deploy/contracts/oci-artifacts.md` points at `specs/017-automated-release-process/contracts/oci-artifacts.md`; fix the relative link if broken
+- [X] T025 [P] Keep `tests/integration/packaging-authz.test.ts` and `tests/unit/health.test.ts` in the `.github/workflows/ci.yml` packaging Vitest list (SR-004 / existing SC)
+- [X] T026 [P] [SR-001 / SC-006] Document in `specs/017-automated-release-process/quickstart.md` a GitHub ruleset that restricts creating `v*` tags to maintainers. (The `pull_request` must-not-publish policy test lives in T006 on `tests/chart/tag-driven-release.test.ts`.)
+- [X] T027 [SR-005] Add `tests/chart/chart-values-secrets.test.ts` that committed `charts/tracker/values.yaml` (and the chart-job `sed` in `.github/workflows/ci.yml`) does not introduce real DB passwords, OIDC client secrets, or dockerconfigjson payloads — empty/placeholder defaults only. Include this file in the `ci.yml` `app` job Vitest list (after T011)
+- [X] T028 Run `specs/017-automated-release-process/quickstart.md` sections 1–3 locally (`pnpm exec vitest` gates + `assert-release-tag.sh` against current Chart.yaml) and fix any drift
+- [X] T029 Confirm `.github/workflows/ci.yml` logs never echo `GITHUB_TOKEN` / helm password (grep the workflow); registry login stays stdin
 
 ---
 

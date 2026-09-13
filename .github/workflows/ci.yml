@@ -1,7 +1,7 @@
 name: CI
 
-# App pipeline: test + multi-stage image build on PR/branch; push image only on manual vX.Y.Z tags.
-# Chart publish is a separate workflow (chart-release.yml).
+# App pipeline: test + multi-stage image build on PR/branch.
+# Tag vX.Y.Z at the default-branch tip publishes image and chart together.
 
 on:
   pull_request:
@@ -25,6 +25,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Assert Chart.yaml bumped when chart sources change
+        if: github.event_name == 'pull_request'
+        run: |
+          chmod +x scripts/assert-chart-yaml-bumped.sh
+          ./scripts/assert-chart-yaml-bumped.sh "${{ github.event.pull_request.base.sha }}"
       # Do not set "version" here — package.json "packageManager" is the single source of truth
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -42,6 +49,9 @@ jobs:
           tests/integration/packaging-authz.test.ts
           tests/chart/renovate-policy.test.ts
           tests/chart/tag-driven-release.test.ts
+          tests/chart/chart-yaml-gate.test.ts
+          tests/chart/tag-tip-gate.test.ts
+          tests/chart/chart-values-secrets.test.ts
           tests/chart/entrypoint.test.ts
 
   # Multi-stage Docker build from source; push to ghcr.io only on semver vX.Y.Z tags
@@ -50,6 +60,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch default branch (tag gates)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main \
+            || git fetch --no-tags origin master:refs/remotes/origin/master
+      - name: Assert release tag and default-branch tip
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          chmod +x scripts/assert-release-tag.sh scripts/assert-tag-is-default-head.sh
+          ./scripts/assert-release-tag.sh "${GITHUB_REF_NAME}"
+          ./scripts/assert-tag-is-default-head.sh
       - uses: docker/setup-buildx-action@v4
       - name: Resolve image tags
         id: meta
@@ -57,11 +80,15 @@ jobs:
           set -euo pipefail
           OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
           SHORT="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          echo "owner=${OWNER}" >> "$GITHUB_OUTPUT"
+          echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
           if [[ "${GITHUB_REF}" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
             echo "push=true" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
             {
               echo "tags<<EOF"
+              echo "tracker:ci"
               echo "ghcr.io/${OWNER}/tracker:${VERSION}"
               echo "ghcr.io/${OWNER}/tracker:sha-${SHORT}"
               echo "EOF"
@@ -85,14 +112,49 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: ${{ steps.meta.outputs.push }}
-          load: ${{ steps.meta.outputs.push != 'true' }}
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Publish image if needed
+        if: steps.meta.outputs.push == 'true'
+        env:
+          OWNER: ${{ steps.meta.outputs.owner }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHORT: ${{ steps.meta.outputs.short }}
+          LOCAL_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # Concurrent runs for the same X.Y.Z use these skip/fail/push rules (do not overwrite a different digest).
+          IMAGE="ghcr.io/${OWNER}/tracker:${VERSION}"
+          SHA_TAG="ghcr.io/${OWNER}/tracker:sha-${SHORT}"
+          set +e
+          INSPECT="$(docker buildx imagetools inspect "${IMAGE}" 2>/tmp/image-inspect.err)"
+          INSPECT_RC=$?
+          set -e
+          if [ "${INSPECT_RC}" -ne 0 ]; then
+            if grep -Eiq 'not found|does not exist|name unknown|manifest unknown|MANIFEST_UNKNOWN' /tmp/image-inspect.err; then
+              echo "Remote image missing; pushing ${IMAGE}"
+              docker push "${IMAGE}"
+              docker push "${SHA_TAG}"
+              exit 0
+            fi
+            echo "error: failed to inspect remote image ${IMAGE}" >&2
+            cat /tmp/image-inspect.err >&2
+            exit 1
+          fi
+          REMOTE_DIGEST="$(printf '%s\n' "${INSPECT}" | awk '/^Digest:/{print $2; exit}')"
+          if [ -n "${LOCAL_DIGEST}" ] && [ "${REMOTE_DIGEST}" = "${LOCAL_DIGEST}" ]; then
+            echo "Remote digest matches this build; skip push"
+            exit 0
+          fi
+          echo "error: remote ${IMAGE} digest '${REMOTE_DIGEST}' differs from this build '${LOCAL_DIGEST}'; refusing to overwrite" >&2
+          exit 1
       - name: Smoke-test image loads Next.js, Prisma client, and migrate CLI
         if: steps.meta.outputs.push != 'true'
         run: |
@@ -121,3 +183,99 @@ jobs:
         run: |
           chmod +x tests/chart/helm-template-matrix.sh tests/chart/db-restart-check.sh
           ./tests/chart/helm-template-matrix.sh
+
+  chart:
+    needs: image
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.2.4
+      - name: Assert release tag
+        id: ver
+        run: |
+          chmod +x scripts/assert-release-tag.sh
+          VERSION="$(./scripts/assert-release-tag.sh "${GITHUB_REF_NAME}")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package and push chart if needed
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          HELM_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          REGISTRY="ghcr.io"
+          IMAGE_NAME="${OWNER}/tracker"
+          IMAGE_REF="${REGISTRY}/${IMAGE_NAME}:${VERSION}"
+          CHART_OCI="oci://${REGISTRY}/${OWNER}/charts"
+          PKG_DIR="/tmp/helm-out"
+          PULL_DIR="/tmp/helm-pulled"
+
+          if ! docker buildx imagetools inspect "${IMAGE_REF}" >/dev/null 2>&1; then
+            echo "error: image ${IMAGE_REF} is not available; refusing chart publish" >&2
+            exit 1
+          fi
+
+          sed -i "s|^  registry: .*|  registry: ${REGISTRY}|" charts/tracker/values.yaml
+          sed -i "s|^  repository: .*|  repository: ${IMAGE_NAME}|" charts/tracker/values.yaml
+          sed -i "s|^  tag: .*|  tag: \"${VERSION}\"|" charts/tracker/values.yaml
+
+          echo "Packaging chart tracker-${VERSION} → ${CHART_OCI}"
+          helm dependency update charts/tracker
+          mkdir -p "${PKG_DIR}" "${PULL_DIR}"
+          helm package charts/tracker --destination "${PKG_DIR}"
+          PKG="${PKG_DIR}/tracker-${VERSION}.tgz"
+          LOCAL_TGZ_SHA="$(sha256sum "${PKG}" | awk '{print $1}')"
+
+          content_sha() {
+            local tgz="$1"
+            local dir
+            dir="$(mktemp -d)"
+            tar -xzf "${tgz}" -C "${dir}"
+            (cd "${dir}" && find . -type f | sort | xargs -r sha256sum | sha256sum | awk '{print $1}')
+            rm -rf "${dir}"
+          }
+          LOCAL_CONTENT_SHA="$(content_sha "${PKG}")"
+
+          printf '%s' "${HELM_PASSWORD}" | helm registry login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+
+          # Concurrent runs for the same X.Y.Z use these skip/fail/push rules (no overwrite of a different sha256).
+          set +e
+          helm pull "${CHART_OCI}/tracker" --version "${VERSION}" --destination "${PULL_DIR}" >/tmp/helm-pull.out 2>/tmp/helm-pull.err
+          PULL_RC=$?
+          set -e
+          if [ "${PULL_RC}" -ne 0 ]; then
+            if grep -Eiq 'not found|no such|unknown|failed to.*pull|does not exist' /tmp/helm-pull.err; then
+              echo "Remote chart missing; pushing tracker-${VERSION}"
+              helm push "${PKG}" "${CHART_OCI}"
+              echo "Published ${CHART_OCI}/tracker:${VERSION}"
+              exit 0
+            fi
+            echo "error: helm pull of existing chart failed" >&2
+            cat /tmp/helm-pull.err >&2
+            exit 1
+          fi
+
+          PULLED="$(ls "${PULL_DIR}"/tracker-*.tgz)"
+          REMOTE_TGZ_SHA="$(sha256sum "${PULLED}" | awk '{print $1}')"
+          if [ "${LOCAL_TGZ_SHA}" = "${REMOTE_TGZ_SHA}" ]; then
+            echo "Remote chart sha256 matches this .tgz; skip helm push"
+            exit 0
+          fi
+          REMOTE_CONTENT_SHA="$(content_sha "${PULLED}")"
+          if [ "${LOCAL_CONTENT_SHA}" = "${REMOTE_CONTENT_SHA}" ]; then
+            echo "Remote chart content sha256 matches this package; skip helm push"
+            exit 0
+          fi
+          echo "error: remote chart ${VERSION} sha256 differs from this package; refusing to overwrite" >&2
+          exit 1

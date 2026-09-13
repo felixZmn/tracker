@@ -40,6 +40,8 @@ grep -q 'kind: HTTPRoute' "${OUT}/default.yaml" && fail "unexpected HTTPRoute on
 grep -qi 'postgresql\|Postgres' "${OUT}/default.yaml" || fail "expected postgresql subchart resources"
 grep -q 'name: DATABASE_SSLMODE' "${OUT}/default.yaml" || fail "bundled DB missing DATABASE_SSLMODE"
 grep -q 'value: "disable"' "${OUT}/default.yaml" || fail "bundled Bitnami should disable TLS"
+APP_VER="$(grep -E '^appVersion:' "${CHART}/Chart.yaml" | awk '{print $2}' | tr -d '"')"
+grep -q "ghcr.io/felixzmn/tracker:${APP_VER}" "${OUT}/default.yaml" || fail "default image tag should fall back to Chart.AppVersion (${APP_VER})"
 pass "defaults"
 
 echo "==> ingress only"
