@@ -31,14 +31,13 @@ Packages on ghcr.io are **private**. Configure `imagePullSecrets` for the cluste
 
 ## Versioning
 
-App image and Helm chart are released **separately** via manual git tags:
+Image and chart are published together from one version tag.
 
-| Artifact | Steps |
-|----------|--------|
-| Image | `git tag vX.Y.Z && git push origin vX.Y.Z` → CI pushes `ghcr.io/<owner>/tracker:X.Y.Z` |
-| Chart | Set `version` in `Chart.yaml`, merge, then `git tag chart-X.Y.Z && git push origin chart-X.Y.Z` |
+1. When chart files change, bump both `Chart.yaml` `version` and `appVersion` in that same change.
+2. Merge to the default branch. Before shipping, set both fields to the ship identity `X.Y.Z`.
+3. At the current default-branch tip: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-The chart tag semver must match `Chart.yaml` `version` or the chart-release workflow fails. Set `image.tag` / `appVersion` to the app image you want the chart to run.
+CI then publishes `ghcr.io/<owner>/tracker:X.Y.Z` and OCI chart `oci://ghcr.io/<owner>/charts/tracker` version `X.Y.Z` (packaged default `image.tag` is `X.Y.Z`). Retry a failed publish by **re-running** that tag workflow; do not create `vX.Y.Z-1`.
 
 ## Secrets
 

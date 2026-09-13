@@ -98,4 +98,4 @@ kubectl -n tracker port-forward svc/tracker 3000:3000
 
 Enable **at most one** of Ingress or Gateway API via values; both off is valid (ClusterIP). Bundled Postgres is on by default with a durable PVC and can be disabled for an external `DATABASE_URL` secret.
 
-Dependency updates: Renovate (`renovate.json`) weekly with minor/patch automerge; releases push private image + chart on relevant default-branch merges.
+Dependency updates: Renovate (`renovate.json`) weekly with minor/patch automerge. Releases: bump `charts/tracker/Chart.yaml` (`version` and `appVersion` both `X.Y.Z`) as needed, then `git tag vX.Y.Z && git push origin vX.Y.Z` at the default-branch tip — CI publishes the private image and matching chart together.
