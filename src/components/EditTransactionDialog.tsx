@@ -8,20 +8,19 @@ import {
   type ApiCategory,
   type ApiTransaction,
 } from "@/src/lib/api-client";
-import {
-  dateTimeLocalToIso,
-  toDateTimeLocalValue,
-} from "@/src/lib/datetime-local";
+import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/src/lib/datetime-local";
 import { formatMoneyDisplay } from "@/src/lib/format-money";
 
 type EditTransactionDialogProps = {
   transaction: ApiTransaction | null;
   onClose: () => void;
+  onMutated?: () => void;
 };
 
 export function EditTransactionDialog({
   transaction,
   onClose,
+  onMutated,
 }: EditTransactionDialogProps) {
   const router = useRouter();
   const titleId = useId();
@@ -36,9 +35,7 @@ export function EditTransactionDialog({
   const [categoryId, setCategoryId] = useState("");
   const [effectiveAt, setEffectiveAt] = useState("");
   const [householdId, setHouseholdId] = useState<string | null>(null);
-  const [originalHouseholdId, setOriginalHouseholdId] = useState<string | null>(
-    null,
-  );
+  const [originalHouseholdId, setOriginalHouseholdId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!transaction) return;
@@ -116,9 +113,7 @@ export function EditTransactionDialog({
     startTransition(async () => {
       try {
         if (originalHouseholdId && householdId === null) {
-          const ok = confirm(
-            "Removing the household tag will leave household views. Continue?",
-          );
+          const ok = confirm("Removing the household tag will leave household views. Continue?");
           if (!ok) return;
         }
         await apiFetch(`/api/v1/transactions/${transaction.id}`, {
@@ -134,6 +129,7 @@ export function EditTransactionDialog({
           }),
         });
         onClose();
+        onMutated?.();
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not update");
@@ -150,6 +146,7 @@ export function EditTransactionDialog({
           method: "DELETE",
         });
         onClose();
+        onMutated?.();
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not delete");
@@ -172,140 +169,140 @@ export function EditTransactionDialog({
         className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-soft border border-line bg-surface shadow-soft"
       >
         <div className="min-h-0 overflow-y-auto p-5 sm:p-6">
-        <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
-          Edit transaction
-        </h2>
-        {transaction.createdViaProxy ||
-        (transaction.createdByUserId &&
-          transaction.userId &&
-          transaction.createdByUserId !== transaction.userId) ? (
-          <p className="mt-2 text-xs text-muted">
-            On behalf of owner · recorded by another household member
-          </p>
-        ) : null}
-        <form className="mt-5 space-y-4" onSubmit={onSubmit}>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Title</span>
-            <input
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Description</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Amount</span>
-            <input
-              required
-              inputMode="decimal"
-              value={amountMajor}
-              onChange={(e) => setAmountMajor(e.target.value)}
-              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Account</span>
-            <select
-              required
-              value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-            >
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Category</span>
-            <select
-              required
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            {(() => {
-              const selected = categories.find((c) => c.id === categoryId);
-              return selected?.helpText ? (
-                <p className="mt-1 text-xs text-muted">{selected.helpText}</p>
-              ) : null;
-            })()}
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted">Date</span>
-            <input
-              type="datetime-local"
-              required
-              value={effectiveAt}
-              onChange={(e) => setEffectiveAt(e.target.value)}
-              className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-            />
-          </label>
-          {originalHouseholdId || householdId ? (
-            <label className="flex items-center gap-2 text-sm text-muted">
-              <input
-                type="checkbox"
-                checked={householdId != null}
-                onChange={(e) => {
-                  if (!e.target.checked) {
-                    setHouseholdId(null);
-                  } else {
-                    setHouseholdId(originalHouseholdId ?? householdId);
-                  }
-                }}
-              />
-              Tagged to household
-            </label>
-          ) : null}
-          {error ? (
-            <p className="text-sm text-danger" role="alert">
-              {error}
+          <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
+            Edit transaction
+          </h2>
+          {transaction.createdViaProxy ||
+          (transaction.createdByUserId &&
+            transaction.userId &&
+            transaction.createdByUserId !== transaction.userId) ? (
+            <p className="mt-2 text-xs text-muted">
+              On behalf of owner · recorded by another household member
             </p>
           ) : null}
-          <div className="flex items-center justify-between gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={pending}
-              className="rounded-soft px-3 py-2 text-sm text-danger hover:bg-danger/5"
-            >
-              Delete
-            </button>
-            <div className="flex gap-2">
+          <form className="mt-5 space-y-4" onSubmit={onSubmit}>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Title</span>
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Description</span>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Amount</span>
+              <input
+                required
+                inputMode="decimal"
+                value={amountMajor}
+                onChange={(e) => setAmountMajor(e.target.value)}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Account</span>
+              <select
+                required
+                value={accountId}
+                onChange={(e) => setAccountId(e.target.value)}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              >
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Category</span>
+              <select
+                required
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              {(() => {
+                const selected = categories.find((c) => c.id === categoryId);
+                return selected?.helpText ? (
+                  <p className="mt-1 text-xs text-muted">{selected.helpText}</p>
+                ) : null;
+              })()}
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Date</span>
+              <input
+                type="datetime-local"
+                required
+                value={effectiveAt}
+                onChange={(e) => setEffectiveAt(e.target.value)}
+                className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+              />
+            </label>
+            {originalHouseholdId || householdId ? (
+              <label className="flex items-center gap-2 text-sm text-muted">
+                <input
+                  type="checkbox"
+                  checked={householdId != null}
+                  onChange={(e) => {
+                    if (!e.target.checked) {
+                      setHouseholdId(null);
+                    } else {
+                      setHouseholdId(originalHouseholdId ?? householdId);
+                    }
+                  }}
+                />
+                Tagged to household
+              </label>
+            ) : null}
+            {error ? (
+              <p className="text-sm text-danger" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex items-center justify-between gap-2 pt-2">
               <button
                 type="button"
-                onClick={onClose}
-                className="rounded-soft px-4 py-2 text-sm text-muted hover:bg-black/[0.04]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
+                onClick={onDelete}
                 disabled={pending}
-                className="rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className="rounded-soft px-3 py-2 text-sm text-danger hover:bg-danger/5"
               >
-                {pending ? "Saving…" : "Save"}
+                Delete
               </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-soft px-4 py-2 text-sm text-muted hover:bg-black/[0.04]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {pending ? "Saving…" : "Save"}
+                </button>
+              </div>
             </div>
-          </div>
-        </form>
+          </form>
         </div>
       </div>
     </div>
@@ -314,15 +311,21 @@ export function EditTransactionDialog({
 
 type TransactionListProps = {
   items: ApiTransaction[];
+  variant?: "personal" | "household";
+  viewerUserId?: string;
+  onMutated?: () => void;
 };
 
-export function TransactionList({ items }: TransactionListProps) {
+export function TransactionList({
+  items,
+  variant = "personal",
+  viewerUserId,
+  onMutated,
+}: TransactionListProps) {
   const [editing, setEditing] = useState<ApiTransaction | null>(null);
 
   if (items.length === 0) {
-    return (
-      <p className="text-sm text-muted">No transactions this month yet.</p>
-    );
+    return <p className="text-sm text-muted">No transactions this month yet.</p>;
   }
 
   function isShared(tx: ApiTransaction): boolean {
@@ -350,7 +353,7 @@ export function TransactionList({ items }: TransactionListProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-medium text-ink">{tx.title}</p>
-                {isShared(tx) ? (
+                {variant !== "household" && isShared(tx) ? (
                   <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
                     Shared
                   </span>
@@ -360,7 +363,9 @@ export function TransactionList({ items }: TransactionListProps) {
                     Transfer
                   </span>
                 ) : null}
-                {tx.createdViaProxy ? (
+                {tx.createdViaProxy &&
+                (variant !== "household" ||
+                  (viewerUserId != null && tx.userId === viewerUserId)) ? (
                   <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
                     Recorded for you
                   </span>
@@ -369,11 +374,8 @@ export function TransactionList({ items }: TransactionListProps) {
               <p className="text-xs text-muted">
                 {tx.type === "transfer" ? "Transfer" : tx.type} ·{" "}
                 {new Date(tx.effectiveAt).toLocaleDateString()}
-                {tx.owner?.name || tx.owner?.email
-                  ? ` · ${tx.owner.name || tx.owner.email}`
-                  : ""}
-                {tx.createdViaProxy &&
-                (tx.recordedBy?.name || tx.recordedBy?.email)
+                {tx.owner?.name || tx.owner?.email ? ` · ${tx.owner.name || tx.owner.email}` : ""}
+                {tx.createdViaProxy && (tx.recordedBy?.name || tx.recordedBy?.email)
                   ? ` · recorded by ${tx.recordedBy.name || tx.recordedBy.email}`
                   : tx.createdViaProxy
                     ? " · put on the list by a housemate"
@@ -408,6 +410,7 @@ export function TransactionList({ items }: TransactionListProps) {
       <EditTransactionDialog
         transaction={editing}
         onClose={() => setEditing(null)}
+        onMutated={onMutated}
       />
     </>
   );

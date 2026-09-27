@@ -5,12 +5,19 @@ import { CashflowSankey } from "@/src/components/CashflowSankey";
 import { IncomeExpenseBars } from "@/src/components/IncomeExpenseBars";
 import { CategoryExpenseBars } from "@/src/components/CategoryExpenseBars";
 import { WhoOwesWhomPanel } from "@/src/components/WhoOwesWhomPanel";
-import { apiFetch, type ApiCashflow } from "@/src/lib/api-client";
+import { apiFetch, type ApiCashflow, type ApiTransaction } from "@/src/lib/api-client";
+import { TransactionList } from "@/src/components/TransactionList";
 
 type HouseholdDashboardViewProps = {
   householdId: string;
   householdName: string;
   yearMonth: string;
+  viewerUserId: string;
+};
+
+type HouseholdTransactionsResponse = {
+  yearMonth: string;
+  items: ApiTransaction[];
 };
 
 type TrendsResponse = {
@@ -47,18 +54,23 @@ export function HouseholdDashboardView({
   householdId,
   householdName,
   yearMonth,
+  viewerUserId,
 }: HouseholdDashboardViewProps) {
   const [cashflow, setCashflow] = useState<ApiCashflow | null>(null);
   const [trends, setTrends] = useState<TrendsResponse | null>(null);
   const [categoryTrends, setCategoryTrends] = useState<CategoryTrendsResponse | null>(null);
   const [whoOwes, setWhoOwes] = useState<WhoOwesResponse | null>(null);
+  const [transactions, setTransactions] = useState<ApiTransaction[] | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    setTransactions(null);
     void (async () => {
       setError(null);
       try {
-        const [cf, tr, cat, wo] = await Promise.all([
+        const [cf, tr, cat, wo, txList] = await Promise.all([
           apiFetch<ApiCashflow>(
             `/api/v1/households/${householdId}/dashboard/cashflow?yearMonth=${encodeURIComponent(yearMonth)}`,
           ),
@@ -71,16 +83,25 @@ export function HouseholdDashboardView({
           apiFetch<WhoOwesResponse>(
             `/api/v1/households/${householdId}/dashboard/who-owes-whom?yearMonth=${encodeURIComponent(yearMonth)}`,
           ),
+          apiFetch<HouseholdTransactionsResponse>(
+            `/api/v1/households/${householdId}/dashboard/transactions?yearMonth=${encodeURIComponent(yearMonth)}`,
+          ),
         ]);
+        if (cancelled) return;
         setCashflow(cf);
         setTrends(tr);
         setCategoryTrends(cat);
         setWhoOwes(wo);
+        setTransactions(txList.items);
       } catch (err) {
+        if (cancelled) return;
         setError(err instanceof Error ? err.message : "Could not load household dashboard");
       }
     })();
-  }, [householdId, yearMonth]);
+    return () => {
+      cancelled = true;
+    };
+  }, [householdId, yearMonth, reloadToken]);
 
   if (error) {
     return <p className="text-sm text-danger">{error}</p>;
@@ -141,6 +162,24 @@ export function HouseholdDashboardView({
         ) : (
           <p className="text-sm text-muted">Loading obligations…</p>
         )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-lg text-ink">
+          Transactions
+        </h2>
+        <div className="rounded-soft border border-line bg-surface/80 px-4 shadow-soft sm:px-5">
+          {transactions ? (
+            <TransactionList
+              variant="household"
+              viewerUserId={viewerUserId}
+              items={transactions}
+              onMutated={() => setReloadToken((n) => n + 1)}
+            />
+          ) : (
+            <p className="py-3 text-sm text-muted">Loading transactions…</p>
+          )}
+        </div>
       </section>
     </div>
   );

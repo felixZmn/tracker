@@ -82,6 +82,7 @@ export default async function HouseholdDashboardPage({
         householdId={householdId}
         householdName={membership.household.name}
         yearMonth={yearMonth}
+        viewerUserId={user.id}
       />
     </div>
   );
