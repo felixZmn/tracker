@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: Tracker API — Household transaction list (018)
+  version: 0.18.0
+  description: |
+    Month list of one household's incomes and expenses for the household
+    dashboard. Same rows the household cashflow overview sums. No schema
+    migration. Personal GET /transactions stays owner-scoped. Edit and void
+    stay on the existing transaction routes and shared-list permission check.
+
+    Money fields are integer minor units as decimal strings (never floats).
+servers:
+  - url: /api/v1
+
+paths:
+  /households/{householdId}/dashboard/transactions:
+    get:
+      summary: Household incomes and expenses for one UTC month
+      operationId: listHouseholdDashboardTransactions
+      description: |
+        Active members only. Returns every non-voided income and expense
+        assigned to this household whose effectiveAt falls in yearMonth,
+        for every owner (including former members). Ordered by effectiveAt
+        descending, then createdAt descending.
+
+        Omits personal-only transactions, other households, transfers, and
+        settlement ledger rows. Does not return a separate total; the sum of
+        income amountMinor equals the household cashflow incomeTotalMinor for
+        that month, and the sum of expense amountMinor equals expenseTotalMinor.
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          description: UTC calendar month, YYYY-MM
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdTransactionList"
+              examples:
+                twoMembers:
+                  summary: One income and one expense from different members
+                  value:
+                    yearMonth: "2026-09"
+                    items:
+                      - id: tx_rent
+                        userId: user_b
+                        type: expense
+                        title: Rent
+                        description: null
+                        amountMinor: "120000"
+                        currency: EUR
+                        accountId: acct_b
+                        categoryId: cat_rent
+                        effectiveAt: "2026-09-02T00:00:00.000Z"
+                        householdId: hh_1
+                        voidedAt: null
+                        createdViaProxy: false
+                        owner:
+                          id: user_b
+                          name: Bea
+                          email: bea@example.com
+                      - id: tx_salary
+                        userId: user_a
+                        type: income
+                        title: Salary share
+                        description: null
+                        amountMinor: "200000"
+                        currency: EUR
+                        accountId: acct_a
+                        categoryId: cat_salary
+                        effectiveAt: "2026-09-01T00:00:00.000Z"
+                        householdId: hh_1
+                        voidedAt: null
+                        createdViaProxy: false
+                        owner:
+                          id: user_a
+                          name: Ada
+                          email: ada@example.com
+        "400":
+          description: yearMonth missing or not YYYY-MM
+        "401":
+          description: Not signed in
+        "403":
+          description: Signed in but not an active member (includes former members and pending invitees)
+
+components:
+  schemas:
+    HouseholdTransactionList:
+      type: object
+      required: [yearMonth, items]
+      properties:
+        yearMonth:
+          type: string
+          example: "2026-09"
+        items:
+          type: array
+          description: Complete month set. No silent cap.
+          items:
+            $ref: "#/components/schemas/HouseholdTransaction"
+    HouseholdTransaction:
+      type: object
+      required:
+        - id
+        - userId
+        - type
+        - title
+        - amountMinor
+        - currency
+        - effectiveAt
+        - householdId
+        - owner
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+          description: Member the money belongs to
+        createdByUserId:
+          type: string
+        updatedByUserId:
+          type: string
+        createdViaProxy:
+          type: boolean
+        type:
+          type: string
+          enum: [income, expense]
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+          description: Integer minor units, no sign prefix in the payload
+        currency:
+          type: string
+        accountId:
+          type: string
+          description: Not displayed as an account name on the household row
+        categoryId:
+          type: string
+          nullable: true
+        effectiveAt:
+          type: string
+          format: date-time
+        householdId:
+          type: string
+        voidedAt:
+          type: string
+          nullable: true
+          description: Always null in this list
+        owner:
+          $ref: "#/components/schemas/TransactionPerson"
+        recordedBy:
+          $ref: "#/components/schemas/TransactionPerson"
+        lastUpdatedBy:
+          $ref: "#/components/schemas/TransactionPerson"
+    TransactionPerson:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true

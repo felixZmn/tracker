@@ -47,8 +47,29 @@ describe("dashboard layout composition", () => {
     expect(indexOfToken(view, "CategoryExpenseBars")).toBeLessThan(
       indexOfToken(view, "WhoOwesWhomPanel"),
     );
+    expect(indexOfToken(view, "WhoOwesWhomPanel")).toBeLessThan(
+      indexOfToken(view, "<TransactionList"),
+    );
     expect(view).not.toContain("AccountBalanceList");
-    expect(view).not.toContain("TransactionList");
+  });
+
+  it("clears household transactions before the next dashboard fetch", () => {
+    const view = source("src/components/HouseholdDashboardView.tsx");
+    const clear = view.indexOf("setTransactions(null)");
+    const awaiting = view.indexOf("await Promise.all");
+    expect(clear, "setTransactions(null)").toBeGreaterThanOrEqual(0);
+    expect(clear).toBeLessThan(awaiting);
+  });
+
+  it("refetches the household dashboard after a listed transaction changes", () => {
+    const view = source("src/components/HouseholdDashboardView.tsx");
+    expect(view).toContain("onMutated=");
+    const dialog = source("src/components/EditTransactionDialog.tsx");
+    const mutated = dialog.indexOf("onMutated?.()");
+    const refresh = dialog.indexOf("router.refresh()");
+    expect(mutated, "onMutated?.()").toBeGreaterThanOrEqual(0);
+    expect(refresh).toBeGreaterThan(mutated);
+    expect(refresh - mutated).toBeLessThan(80);
   });
 
   it("does not put a month control on the category chart", () => {

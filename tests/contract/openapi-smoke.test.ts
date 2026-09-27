@@ -43,6 +43,13 @@ const CRITICAL_010 = [
   "Uncategorized",
 ];
 
+const CRITICAL_018 = [
+  "/households/{householdId}/dashboard/transactions",
+  "yearMonth",
+  "amountMinor",
+  "owner",
+];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -100,6 +107,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_010) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 018 household transaction list fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/018-household-expense-list/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_018) {
       expect(yaml).toContain(path);
     }
   });

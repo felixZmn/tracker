@@ -1,4 +1,5 @@
 import { prisma } from "@/src/server/db/prisma";
+import type { Prisma } from "@/src/generated/prisma/client";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import { ServiceError } from "@/src/server/api/service-error";
 import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
@@ -14,6 +15,20 @@ import {
 } from "@/src/server/services/trend-service";
 import { aggregateCategoryExpenseTrends } from "@/src/server/domain/category-trends";
 
+/** Non-voided household incomes and expenses in one UTC month. Shared by cashflow totals and the household list. */
+export function householdMonthLedgerWhere(
+  householdId: string,
+  start: Date,
+  end: Date,
+): Prisma.TransactionWhereInput {
+  return {
+    householdId,
+    voidedAt: null,
+    type: { in: ["income", "expense"] },
+    effectiveAt: { gte: start, lt: end },
+  };
+}
+
 export async function getHouseholdCashflowOverview(
   userId: string,
   householdId: string,
@@ -28,12 +43,7 @@ export async function getHouseholdCashflowOverview(
   const { start, end } = utcMonthRange(ym.data);
 
   const txs = await prisma.transaction.findMany({
-    where: {
-      householdId,
-      voidedAt: null,
-      effectiveAt: { gte: start, lt: end },
-      type: { in: ["income", "expense"] },
-    },
+    where: householdMonthLedgerWhere(householdId, start, end),
     include: { category: true },
     orderBy: { effectiveAt: "asc" },
   });
@@ -189,6 +199,30 @@ export async function getHouseholdCategoryTrends(
     defaultCategoryLabel: aggregated.defaultCategoryLabel,
     categories: aggregated.categories,
   };
+}
+
+export async function listHouseholdTransactions(
+  userId: string,
+  householdId: string,
+  yearMonth: string,
+) {
+  const ym = YearMonthSchema.safeParse(yearMonth);
+  if (!ym.success) {
+    throw new ServiceError("validation_error", "yearMonth must be YYYY-MM");
+  }
+
+  await getHouseholdForMember(userId, householdId);
+  const { start, end } = utcMonthRange(ym.data);
+
+  return prisma.transaction.findMany({
+    where: householdMonthLedgerWhere(householdId, start, end),
+    include: {
+      user: { select: { id: true, displayName: true, email: true } },
+      createdBy: { select: { id: true, displayName: true, email: true } },
+      updatedBy: { select: { id: true, displayName: true, email: true } },
+    },
+    orderBy: [{ effectiveAt: "desc" }, { createdAt: "desc" }],
+  });
 }
 
 export { serializeTrendOverview, serializeCategoryTrendOverview, getPersonalTrends };
