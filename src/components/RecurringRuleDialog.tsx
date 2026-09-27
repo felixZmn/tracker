@@ -8,6 +8,7 @@ import {
   type ApiRecurringDefinition,
 } from "@/src/lib/api-client";
 import { majorToMinorString, minorToMajorString } from "@/src/lib/major-to-minor";
+import { resolveRecurringCategoryId } from "@/src/lib/resolve-recurring-category-id";
 
 export type RecurringKind = "income" | "expense" | "transfer";
 
@@ -88,7 +89,8 @@ export function RecurringRuleDialog({
         setCategoryId(rule.categoryId ?? "");
         setDayOfMonth(String(rule.dayOfMonth));
         setHouseholdId(rule.householdId ?? "");
-        setOwnerUserId(rule.userId ?? resolvedMeId);
+        const ruleOwnerId = rule.userId ?? resolvedMeId;
+        setOwnerUserId(ruleOwnerId);
         setAccounts(initialAccounts);
         setCategories(initialCategories);
         if (rule.householdId) {
@@ -105,6 +107,38 @@ export function RecurringRuleDialog({
           } catch {
             setMembers([]);
           }
+          if (
+            rule.kind === "expense" &&
+            ruleOwnerId &&
+            resolvedMeId &&
+            ruleOwnerId !== resolvedMeId
+          ) {
+            try {
+              const [accRes, catRes] = await Promise.all([
+                apiFetch<{ items: ApiAccount[] }>(
+                  `/api/v1/households/${rule.householdId}/members/${ruleOwnerId}/accounts`,
+                ),
+                apiFetch<{ items: ApiCategory[] }>(
+                  `/api/v1/households/${rule.householdId}/members/${ruleOwnerId}/categories?kind=expense`,
+                ),
+              ]);
+              setAccounts(accRes.items);
+              setCategories(catRes.items);
+              if (accRes.items.some((a) => a.id === rule.accountId)) {
+                setAccountId(rule.accountId);
+              } else {
+                setAccountId(accRes.items[0]?.id ?? "");
+              }
+              const ruleCategoryId = rule.categoryId ?? "";
+              if (catRes.items.some((c) => c.id === ruleCategoryId)) {
+                setCategoryId(ruleCategoryId);
+              } else {
+                setCategoryId(resolveRecurringCategoryId("", catRes.items, rule.kind));
+              }
+            } catch {
+              /* keep rule ids; save will surface authz/validation errors */
+            }
+          }
         }
       } else {
         setKind("expense");
@@ -115,9 +149,7 @@ export function RecurringRuleDialog({
         setCategories(initialCategories);
         const defaultAcc = initialAccounts.find((a) => a.isDefault) ?? initialAccounts[0];
         setAccountId(defaultAcc?.id ?? "");
-        setTransferToAccountId(
-          initialAccounts.find((a) => a.id !== defaultAcc?.id)?.id ?? "",
-        );
+        setTransferToAccountId(initialAccounts.find((a) => a.id !== defaultAcc?.id)?.id ?? "");
         setCategoryId("");
         setDayOfMonth("1");
         setHouseholdId("");
@@ -130,9 +162,9 @@ export function RecurringRuleDialog({
 
   useEffect(() => {
     if (kind === "transfer") return;
-    const matching = categories.filter((c) => c.kind === kind);
-    if (!matching.some((c) => c.id === categoryId)) {
-      setCategoryId(matching[0]?.id ?? "");
+    const next = resolveRecurringCategoryId(categoryId, categories, kind);
+    if (next !== categoryId) {
+      setCategoryId(next);
     }
   }, [kind, categories, categoryId]);
 
@@ -248,10 +280,7 @@ export function RecurringRuleDialog({
         className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-soft border border-line bg-surface shadow-soft"
       >
         <div className="min-h-0 overflow-y-auto p-5 sm:p-6">
-          <h2
-            id={titleId}
-            className="font-[family-name:var(--font-display)] text-xl text-ink"
-          >
+          <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
             {dialogTitle}
           </h2>
 
@@ -299,9 +328,7 @@ export function RecurringRuleDialog({
             </label>
 
             <label className="block">
-              <span className="text-xs font-medium text-muted">
-                Description (optional)
-              </span>
+              <span className="text-xs font-medium text-muted">Description (optional)</span>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -381,9 +408,7 @@ export function RecurringRuleDialog({
                           await loadMemberResources(next, householdId);
                         } catch (err) {
                           setError(
-                            err instanceof Error
-                              ? err.message
-                              : "Failed to load member accounts",
+                            err instanceof Error ? err.message : "Failed to load member accounts",
                           );
                         }
                       }}
