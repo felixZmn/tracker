@@ -48,8 +48,10 @@ export async function shareActiveHousehold(
 }
 
 /**
- * Shared-list mutate (FR-004): owner always; non-owner if co-members and
- * (household-tagged for a household both belong to, or createdViaProxy).
+ * Shared-list mutate (FR-004): owner always; non-owner if co-members of the
+ * tagged household, or (untagged + createdViaProxy) co-members of any shared
+ * household. When householdId is set, never fall through to a different
+ * household's co-membership.
  */
 export async function canSharedListMutateTransaction(
   actorUserId: string,
@@ -74,7 +76,7 @@ export async function canSharedListMutateTransaction(
         },
       }),
     ]);
-    if (actor && owner) return true;
+    return !!(actor && owner);
   }
 
   if (tx.createdViaProxy) {

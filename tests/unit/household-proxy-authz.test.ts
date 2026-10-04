@@ -79,6 +79,19 @@ describe("household-proxy-authz", () => {
     expect(ok).toBe(false);
   });
 
+  it("denies tagged proxy mutate when only a different household overlaps", async () => {
+    findFirst
+      .mockResolvedValueOnce(null) // actor not in tx.householdId
+      .mockResolvedValueOnce({ id: "owner-in-hh" });
+    const ok = await canSharedListMutateTransaction("actor", {
+      userId: "owner",
+      householdId: "hh-tagged",
+      createdViaProxy: true,
+    });
+    expect(ok).toBe(false);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
   it("assertActiveCoMembers throws when not both active", async () => {
     findFirst.mockResolvedValueOnce({ id: "a" }).mockResolvedValueOnce(null);
     await expect(

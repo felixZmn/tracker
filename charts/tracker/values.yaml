@@ -84,11 +84,30 @@ probes:
   timeoutSeconds: 5
   failureThreshold: 6
 
-resources: {}
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
 
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# Opt-in ingress-only NetworkPolicy for app pods. Leave disabled unless you
+# supply peers for your Gateway/Ingress controller (namespaceSelector / podSelector).
+# Does not target Postgres pods.
+networkPolicy:
+  enabled: false
+  ingress: []
+  # Example for an Envoy Gateway in namespace "envoy":
+  # ingress:
+  #   - from:
+  #       - namespaceSelector:
+  #           matchLabels:
+  #             kubernetes.io/metadata.name: envoy
 
 recurringScheduler:
   enabled: true

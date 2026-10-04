@@ -19,6 +19,9 @@ spec:
         {{- include "tracker.selectorLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "tracker.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "tracker.podSecurityContext" . | nindent 8 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -27,11 +30,15 @@ spec:
         - name: tracker
           image: {{ include "tracker.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- include "tracker.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
               protocol: TCP
           env:
+            - name: TMPDIR
+              value: /tmp
             {{- if .Values.postgresql.enabled }}
             - name: POSTGRES_HOST
               value: {{ include "tracker.postgresql.host" . | quote }}
@@ -105,6 +112,9 @@ spec:
                   name: {{ include "tracker.schedulerSecretName" . | quote }}
                   key: {{ .Values.recurringScheduler.secretKey | quote }}
             {{- end }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.livenessPath }}
@@ -125,6 +135,9 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

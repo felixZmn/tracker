@@ -22,6 +22,9 @@ spec:
         spec:
           restartPolicy: OnFailure
           serviceAccountName: {{ include "tracker.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          securityContext:
+            {{- include "tracker.podSecurityContext" . | nindent 12 }}
           {{- with .Values.imagePullSecrets }}
           imagePullSecrets:
             {{- toYaml . | nindent 12 }}
@@ -30,12 +33,23 @@ spec:
             - name: recurring-run
               image: {{ include "tracker.image" . | quote }}
               imagePullPolicy: {{ .Values.image.pullPolicy }}
+              securityContext:
+                {{- include "tracker.containerSecurityContext" . | nindent 16 }}
               env:
+                - name: TMPDIR
+                  value: /tmp
                 - name: SCHEDULER_SECRET
                   valueFrom:
                     secretKeyRef:
                       name: {{ include "tracker.schedulerSecretName" . | quote }}
                       key: {{ .Values.recurringScheduler.secretKey | quote }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              {{- with .Values.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
               command:
                 - node
                 - -e
@@ -59,4 +73,7 @@ spec:
                       console.error(err);
                       process.exit(1);
                     });
+          volumes:
+            - name: tmp
+              emptyDir: {}
 {{- end }}

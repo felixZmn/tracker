@@ -29,6 +29,34 @@ Packages on ghcr.io are **private**. Configure `imagePullSecrets` for the cluste
 
 **At most one** of `ingress.enabled` / `gateway.enabled` may be true. Both false = ClusterIP-only (supported).
 
+App and scheduler pods run as non-root (uid 1001), drop all capabilities, use a
+read-only root filesystem with an `emptyDir` on `/tmp`, and do not mount a
+service-account token. Default CPU/memory requests and limits are set under
+`resources` and apply to both the Deployment and the CronJob.
+
+### NetworkPolicy (opt-in)
+
+`networkPolicy.enabled` defaults to `false`. When enabled, the chart creates an
+**ingress-only** NetworkPolicy for the app pods (same labels as the Deployment /
+CronJob selectors). It always allows the in-namespace recurring-scheduler job.
+Add Gateway or Ingress controller peers under `networkPolicy.ingress`. Egress is
+not restricted. Postgres pods are not selected.
+
+Example for Envoy Gateway in namespace `envoy`:
+
+```yaml
+networkPolicy:
+  enabled: true
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy
+      ports:
+        - protocol: TCP
+          port: 3000
+```
+
 ## Versioning
 
 Image and chart are published together from one version tag.
@@ -97,9 +125,12 @@ cluster uses a different schema name.
 
 ## Recurring scheduler
 
-The chart enables a daily recurring-generation CronJob by default. It calls an
-in-cluster-only endpoint protected by `SCHEDULER_SECRET`; it is not an
-application login or browser-facing secret.
+The chart enables a daily recurring-generation CronJob by default. The CronJob
+calls `http://<service>:3000/api/internal/recurring/run-all` inside the cluster
+with a bearer `SCHEDULER_SECRET`. Requests that arrive on the public app origin
+(`APP_BASE_URL` / `AUTH_URL`) receive 404 before the secret is checked, so the
+route is not usable through Ingress or Gateway even when those expose path `/`.
+The secret is not an application login or browser-facing credential.
 
 When no scheduler secret is configured, the chart creates
 `<release>-tracker-scheduler` with a random token on the first install or

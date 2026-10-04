@@ -158,3 +158,25 @@ when no external or inline secret is configured.
 */}}
 {{- define "tracker.validateScheduler" -}}
 {{- end }}
+
+{{/*
+Pod securityContext for app and scheduler jobs (non-root uid 1001).
+*/}}
+{{- define "tracker.podSecurityContext" -}}
+runAsNonRoot: true
+runAsUser: 1001
+runAsGroup: 1001
+seccompProfile:
+  type: RuntimeDefault
+{{- end }}
+
+{{/*
+Container securityContext: drop capabilities, read-only root.
+*/}}
+{{- define "tracker.containerSecurityContext" -}}
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities:
+  drop:
+    - ALL
+{{- end }}
