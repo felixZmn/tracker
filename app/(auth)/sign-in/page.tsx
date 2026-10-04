@@ -97,11 +97,6 @@ export default async function SignInPage({
           Continue with OIDC
         </button>
       </form>
-
-      <p className="mt-6 text-xs text-muted">
-        Configure <code className="text-ink">AUTH_OIDC_*</code> environment
-        variables for your IdP. See <code className="text-ink">.env.example</code>.
-      </p>
     </main>
   );
 }
