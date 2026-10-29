@@ -17,11 +17,11 @@ type WhoOwesWhomPanelProps = {
 function statusBadge(status: WhoOwesWhomPanelProps["status"]) {
   switch (status) {
     case "live":
-      return { label: "Live", className: "bg-success/10 text-success" };
+      return { label: "Not settled yet", className: "bg-success/10 text-success" };
     case "active":
-      return { label: "Active", className: "bg-accent/10 text-accent" };
+      return { label: "Settled", className: "bg-accent/10 text-accent" };
     case "stale":
-      return { label: "Stale", className: "bg-black/[0.06] text-muted" };
+      return { label: "Out of date", className: "bg-black/[0.06] text-muted" };
   }
 }
 
