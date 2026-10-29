@@ -1,6 +1,7 @@
 /**
  * Trust-boundary sanitization for free-text fields (title, description, name).
- * Strip/escape unsafe HTML and reject script payloads.
+ * Strip unsafe HTML and reject script payloads. Store plain text; escape only
+ * when interpolating into an HTML context (e.g. invite email bodies).
  */
 
 const SCRIPT_PATTERN =
@@ -25,7 +26,7 @@ export function stripHtml(input: string): string {
   return input.replace(HTML_TAG_PATTERN, "");
 }
 
-/** Escape HTML special characters for safe storage/display contexts. */
+/** Escape HTML special characters for safe interpolation into HTML output. */
 export function escapeHtml(input: string): string {
   return input
     .replace(/&/g, "&amp;")
@@ -44,7 +45,8 @@ export type SanitizeTextOptions = {
 
 /**
  * Sanitize a user-facing text field at the API trust boundary.
- * Trims, rejects dangerous payloads (by default), strips remaining tags, escapes entities.
+ * Trims, rejects dangerous payloads (by default), and strips remaining tags.
+ * Returns plain text suitable for DB storage and React text rendering.
  */
 export function sanitizeText(input: string, options: SanitizeTextOptions = {}): string {
   const maxLength = options.maxLength ?? 500;
@@ -64,17 +66,16 @@ export function sanitizeText(input: string, options: SanitizeTextOptions = {}): 
   }
 
   const stripped = stripHtml(trimmed);
-  const escaped = escapeHtml(stripped);
 
-  if (escaped.length === 0) {
+  if (stripped.length === 0) {
     throw new SanitizeError("text must not be empty after sanitization");
   }
 
-  if (escaped.length > maxLength) {
+  if (stripped.length > maxLength) {
     throw new SanitizeError(`text exceeds max length of ${maxLength}`);
   }
 
-  return escaped;
+  return stripped;
 }
 
 /** Optional text: empty/undefined → undefined; otherwise sanitize. */

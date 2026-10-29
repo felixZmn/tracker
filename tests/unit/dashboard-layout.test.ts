@@ -78,4 +78,14 @@ describe("dashboard layout composition", () => {
     expect(chart).not.toContain("month=");
     expect(chart).not.toContain("endMonth=");
   });
+
+  it("uses plain-language who-owes-whom status badges", () => {
+    const panel = source("src/components/WhoOwesWhomPanel.tsx");
+    expect(panel).toContain('label: "Not settled yet"');
+    expect(panel).toContain('label: "Settled"');
+    expect(panel).toContain('label: "Out of date"');
+    expect(panel).not.toContain('label: "Live"');
+    expect(panel).not.toContain('label: "Active"');
+    expect(panel).not.toContain('label: "Stale"');
+  });
 });
