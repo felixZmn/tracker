@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Household, HouseholdInvite, User } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
+import { escapeHtml } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sendMail } from "@/src/server/mail/transport";
 import {
@@ -24,6 +25,11 @@ function generateInviteToken(): string {
 
 function inviteBaseUrl(): string {
   return (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+}
+
+/** HTML body for household invite email; escapes the household name. */
+export function buildInviteEmailHtml(householdName: string, link: string): string {
+  return `<p>You've been invited to join the household <strong>${escapeHtml(householdName)}</strong>.</p><p><a href="${link}">Accept invitation</a></p><p>This link expires in 7 days.</p>`;
 }
 
 function isInviteExpired(invite: HouseholdInvite): boolean {
@@ -259,7 +265,7 @@ export async function createInvite(inviterUserId: string, householdId: string, e
     to: normalized,
     subject: `You're invited to join ${household.name} on Tracker`,
     text: `You've been invited to join the household "${household.name}". Open this link to accept (expires in 7 days): ${link}`,
-    html: `<p>You've been invited to join the household <strong>${household.name}</strong>.</p><p><a href="${link}">Accept invitation</a></p><p>This link expires in 7 days.</p>`,
+    html: buildInviteEmailHtml(household.name, link),
   });
 
   await prisma.householdInvite.update({
