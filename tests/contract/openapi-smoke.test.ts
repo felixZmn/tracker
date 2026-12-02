@@ -50,6 +50,14 @@ const CRITICAL_018 = [
   "owner",
 ];
 
+const CRITICAL_019 = [
+  "/households/{householdId}/dashboard/spend-by-member",
+  "yearMonth",
+  "totalMinor",
+  "amountMinor",
+  "label",
+];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -117,6 +125,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_018) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 019 spend-by-member fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/019-member-spend-card/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_019) {
       expect(yaml).toContain(path);
     }
   });
