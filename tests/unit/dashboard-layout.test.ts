@@ -45,12 +45,22 @@ describe("dashboard layout composition", () => {
       indexOfToken(view, "CategoryExpenseBars"),
     );
     expect(indexOfToken(view, "CategoryExpenseBars")).toBeLessThan(
+      indexOfToken(view, "SpendByMemberCard"),
+    );
+    expect(indexOfToken(view, "SpendByMemberCard")).toBeLessThan(
       indexOfToken(view, "WhoOwesWhomPanel"),
     );
     expect(indexOfToken(view, "WhoOwesWhomPanel")).toBeLessThan(
       indexOfToken(view, "<TransactionList"),
     );
     expect(view).not.toContain("AccountBalanceList");
+    expect(view).toContain("Loading spending…");
+
+    const card = source("src/components/SpendByMemberCard.tsx");
+    expect(card).toContain("Spent by member");
+    expect(card).toContain("Total");
+    expect(card).toContain("formatMoneyDisplay");
+    expect(card).not.toContain("MonthSwitcher");
   });
 
   it("clears household transactions before the next dashboard fetch", () => {
@@ -58,6 +68,14 @@ describe("dashboard layout composition", () => {
     const clear = view.indexOf("setTransactions(null)");
     const awaiting = view.indexOf("await Promise.all");
     expect(clear, "setTransactions(null)").toBeGreaterThanOrEqual(0);
+    expect(clear).toBeLessThan(awaiting);
+  });
+
+  it("clears spend-by-member before the next dashboard fetch", () => {
+    const view = source("src/components/HouseholdDashboardView.tsx");
+    const clear = view.indexOf("setSpendByMember(null)");
+    const awaiting = view.indexOf("await Promise.all");
+    expect(clear, "setSpendByMember(null)").toBeGreaterThanOrEqual(0);
     expect(clear).toBeLessThan(awaiting);
   });
 

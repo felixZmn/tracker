@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CashflowSankey } from "@/src/components/CashflowSankey";
 import { IncomeExpenseBars } from "@/src/components/IncomeExpenseBars";
 import { CategoryExpenseBars } from "@/src/components/CategoryExpenseBars";
+import { SpendByMemberCard } from "@/src/components/SpendByMemberCard";
 import { WhoOwesWhomPanel } from "@/src/components/WhoOwesWhomPanel";
 import { apiFetch, type ApiCashflow, type ApiTransaction } from "@/src/lib/api-client";
 import { TransactionList } from "@/src/components/TransactionList";
@@ -41,6 +42,13 @@ type WhoOwesResponse = {
   memberLabels?: Record<string, string>;
 };
 
+type SpendByMemberResponse = {
+  yearMonth: string;
+  currency: string;
+  totalMinor: string;
+  members: { userId: string; label: string; amountMinor: string }[];
+};
+
 type CategoryTrendsResponse = {
   currency: string;
   defaultCategoryLabel: string | null;
@@ -60,17 +68,19 @@ export function HouseholdDashboardView({
   const [trends, setTrends] = useState<TrendsResponse | null>(null);
   const [categoryTrends, setCategoryTrends] = useState<CategoryTrendsResponse | null>(null);
   const [whoOwes, setWhoOwes] = useState<WhoOwesResponse | null>(null);
+  const [spendByMember, setSpendByMember] = useState<SpendByMemberResponse | null>(null);
   const [transactions, setTransactions] = useState<ApiTransaction[] | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setSpendByMember(null);
     setTransactions(null);
     void (async () => {
       setError(null);
       try {
-        const [cf, tr, cat, wo, txList] = await Promise.all([
+        const [cf, tr, cat, wo, spent, txList] = await Promise.all([
           apiFetch<ApiCashflow>(
             `/api/v1/households/${householdId}/dashboard/cashflow?yearMonth=${encodeURIComponent(yearMonth)}`,
           ),
@@ -83,6 +93,9 @@ export function HouseholdDashboardView({
           apiFetch<WhoOwesResponse>(
             `/api/v1/households/${householdId}/dashboard/who-owes-whom?yearMonth=${encodeURIComponent(yearMonth)}`,
           ),
+          apiFetch<SpendByMemberResponse>(
+            `/api/v1/households/${householdId}/dashboard/spend-by-member?yearMonth=${encodeURIComponent(yearMonth)}`,
+          ),
           apiFetch<HouseholdTransactionsResponse>(
             `/api/v1/households/${householdId}/dashboard/transactions?yearMonth=${encodeURIComponent(yearMonth)}`,
           ),
@@ -92,6 +105,7 @@ export function HouseholdDashboardView({
         setTrends(tr);
         setCategoryTrends(cat);
         setWhoOwes(wo);
+        setSpendByMember(spent);
         setTransactions(txList.items);
       } catch (err) {
         if (cancelled) return;
@@ -147,6 +161,18 @@ export function HouseholdDashboardView({
           />
         ) : (
           <p className="text-sm text-muted">Loading category expenses…</p>
+        )}
+      </section>
+
+      <section>
+        {spendByMember ? (
+          <SpendByMemberCard
+            currency={spendByMember.currency}
+            totalMinor={spendByMember.totalMinor}
+            members={spendByMember.members}
+          />
+        ) : (
+          <p className="text-sm text-muted">Loading spending…</p>
         )}
       </section>
 

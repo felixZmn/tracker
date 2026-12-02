@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Tracker API — Spend by member (019)
+  version: 0.19.0
+  description: |
+    Month summary of how much household expense spending belongs to each
+    person, for the household dashboard card. No schema migration.
+
+    Amounts are the full expense amount of the person it belongs to
+    (Transaction.userId), not a split share and not the recorder.
+    Money fields are integer minor units as decimal strings (never floats).
+servers:
+  - url: /api/v1
+
+paths:
+  /households/{householdId}/dashboard/spend-by-member:
+    get:
+      summary: Household expense totals by the person the spending belongs to
+      operationId: getHouseholdSpendByMember
+      description: |
+        Active members only. For the UTC month, sums non-voided household
+        expenses (the expense half of the household month ledger).
+
+        Every current member is included, even at "0". A person who is not a
+        current member is included only when their sum is not zero. Pending
+        invitees are omitted. Lines are ordered by amountMinor descending,
+        then label, then email, then userId.
+
+        totalMinor equals the sum of members[].amountMinor and equals the
+        household cashflow expenseTotalMinor for that month. Income, transfers,
+        settlement rows, personal-only expenses, other households, and voided
+        expenses are excluded. The read does not change stored data.
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          description: UTC calendar month, YYYY-MM
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HouseholdSpendByMember"
+              examples:
+                onePayer:
+                  summary: Ada spent 100; Bea is a current member at zero
+                  value:
+                    yearMonth: "2026-12"
+                    currency: EUR
+                    totalMinor: "100"
+                    members:
+                      - userId: user_a
+                        label: Ada
+                        amountMinor: "100"
+                      - userId: user_b
+                        label: Bea
+                        amountMinor: "0"
+                highestFirst:
+                  summary: Equal names would use email then userId; higher amount is first
+                  value:
+                    yearMonth: "2026-12"
+                    currency: EUR
+                    totalMinor: "300"
+                    members:
+                      - userId: user_b
+                        label: Bea
+                        amountMinor: "200"
+                      - userId: user_a
+                        label: Ada
+                        amountMinor: "100"
+        "400":
+          description: yearMonth missing or not YYYY-MM
+        "401":
+          description: Not signed in
+        "403":
+          description: Signed in but not an active member (includes former members and pending invitees)
+
+components:
+  schemas:
+    HouseholdSpendByMember:
+      type: object
+      required: [yearMonth, currency, totalMinor, members]
+      properties:
+        yearMonth:
+          type: string
+          example: "2026-12"
+        currency:
+          type: string
+          example: EUR
+        totalMinor:
+          type: string
+          description: Sum of members[].amountMinor. Integer minor units as a decimal string.
+          example: "100"
+        members:
+          type: array
+          description: Display order. No silent cap. Current members always present.
+          items:
+            $ref: "#/components/schemas/SpendByMemberLine"
+    SpendByMemberLine:
+      type: object
+      required: [userId, label, amountMinor]
+      properties:
+        userId:
+          type: string
+          description: Person the spending belongs to. Not rendered on the card.
+        label:
+          type: string
+          description: Display name, otherwise email, otherwise "Member".
+          example: Ada
+        amountMinor:
+          type: string
+          description: Exact sum of included household expenses for this person. "0" is allowed.
+          example: "100"
