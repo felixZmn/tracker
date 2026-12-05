@@ -23,7 +23,9 @@
 
 ## Post-merge
 
-Eligible merges to the default branch that affect app/chart/build MUST trigger the release workflow that publishes private image + chart to ghcr.io (see [oci-artifacts.md](./oci-artifacts.md)).
+Eligible merges to the default branch that affect app/chart/build MUST trigger the release workflow that publishes private image + chart to ghcr.io (see [oci-artifacts.md](./oci-artifacts.md) and [`specs/021-auto-release-on-main/`](../../021-auto-release-on-main/)).
+
+Renovate commit subjects are free-form; CI treats them as **patch** when shipping paths change (`package.json`, lockfile, `Dockerfile`, `charts/**`, app sources). Pure `.github/**` bumps do not publish. Renovate MUST NOT bump the placeholder `Chart.yaml` `version` / `appVersion` (it only manages `dependencies:`).
 
 ## Explicit non-goals
 

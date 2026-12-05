@@ -127,18 +127,19 @@ pnpm exec vitest run tests/chart/renovate-policy.test.ts
 2. Confirm minor/patch automerge enabled; majors **not** automerged (`tests/chart/renovate-policy.test.ts` must pass).
 3. Simulated or real check: open/observe a minor/patch Renovate PR with green CI and verify automerge is configured (`automerge: true` / platform automerge in `renovate.json` packageRules). After the first real Renovate PR merges automatically, note it in the release or ops log — config assertion (step 2) is the required automated gate for CI.
 
-### Tag-driven releases
+### Auto-release on main
 
 ```bash
-pnpm exec vitest run tests/chart/tag-driven-release.test.ts
-# Expect: ci.yml pushes images only on v*.*.* tags; chart-release.yml only on chart-*.*.*
-# Expect: no auto-on-main release.yml
+pnpm exec vitest run tests/chart/release-on-main.test.ts tests/chart/compute-next-version.test.ts
+# Expect: ci.yml publishes on push to main (shipping paths); no v*.*.* tag trigger
+# Expect: no auto-on-main release.yml / chart-release.yml
 ```
 
-See [oci-artifacts.md](./contracts/oci-artifacts.md).
+See [oci-artifacts.md](./contracts/oci-artifacts.md) and
+[`specs/021-auto-release-on-main/`](../021-auto-release-on-main/).
 
-- Image: `git tag vX.Y.Z && git push origin vX.Y.Z` → CI builds and pushes private image tags.
-- Chart: bump `Chart.yaml` `version`, merge, then `git tag chart-X.Y.Z && git push origin chart-X.Y.Z` (tag must match Chart.yaml or the job fails).
+- Merge to `main` with shipping-path changes → CI publishes image + chart, then creates `vX.Y.Z`.
+- Docs-only / `[skip release]` / `.github`-only changes → no publish.
 - Force-fail test (optional): revoke registry write and confirm publish fails.
 
 ## 8. Regression expectations (constitution)
