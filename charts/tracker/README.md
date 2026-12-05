@@ -59,13 +59,13 @@ networkPolicy:
 
 ## Versioning
 
-Image and chart are published together from one version tag.
+Image and chart are published together on every releasable merge to `main`.
 
-1. When chart files change, bump both `Chart.yaml` `version` and `appVersion` in that same change.
-2. Merge to the default branch. Before shipping, set both fields to the ship identity `X.Y.Z`.
-3. At the current default-branch tip: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+1. Merge to `main` (or run **CI → workflow_dispatch** with an optional forced bump).
+2. CI computes the next `X.Y.Z` from conventional commits since the last `v*` tag (`feat` → minor, breaking → major, otherwise patch; Renovate free-form commits are patch).
+3. CI publishes `ghcr.io/<owner>/tracker:X.Y.Z` and OCI chart `oci://ghcr.io/<owner>/charts/tracker` version `X.Y.Z` (packaged default `image.tag` is `X.Y.Z`), then creates git tag `vX.Y.Z` and a GitHub Release.
 
-CI then publishes `ghcr.io/<owner>/tracker:X.Y.Z` and OCI chart `oci://ghcr.io/<owner>/charts/tracker` version `X.Y.Z` (packaged default `image.tag` is `X.Y.Z`). Retry a failed publish by **re-running** that tag workflow; do not create `vX.Y.Z-1`.
+`Chart.yaml` in git holds a `0.0.0-dev` placeholder; the real version is stamped at `helm package` time. Retry a failed publish by **re-running** the failed workflow run; do not create `vX.Y.Z-1`. Docs-only changes and commits marked `[skip release]` do not publish.
 
 ## Secrets
 

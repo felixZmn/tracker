@@ -4,7 +4,7 @@
 
 **Created**: 2026-09-09
 
-**Status**: Draft
+**Status**: Superseded by [`021-auto-release-on-main`](../021-auto-release-on-main/)
 
 **Input**: User description: "i want to have some kind of release automation. this should be loosely based on whats currently happening on the repo. in the end, when i develop something, thhere should be an easy mechanism that ensures that an image is build, the image is tagged and pushed to the repo, and a new chart veresion is released, using this newly created image. in the end, i do not care how all of this is done - if there are git tags, git releases, and so on. i want to have an highly automated process that creates a new imge and chart release for me. if there are chart adjustments needed for the new image, they are part of the regular development process, and they will be released together with the next app release. for context: this new chart is then used in another repo to deploy the application to the cluster."
 

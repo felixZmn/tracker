@@ -37,7 +37,7 @@ CHART_NAME: {{ include "tracker.fullname" . }}
 
 4. Private images / versions:
   - Image: {{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ include "tracker.imageTag" . }}
-  - Chart version {{ .Chart.Version }} (appVersion {{ .Chart.AppVersion }}). Image and chart are published together from tag vX.Y.Z.
+  - Chart version {{ .Chart.Version }} (appVersion {{ .Chart.AppVersion }}). Image and chart are published together on every release to main.
   - Packages on ghcr.io are private. Configure imagePullSecrets and `helm registry login ghcr.io`.
 
 5. Upgrade:
