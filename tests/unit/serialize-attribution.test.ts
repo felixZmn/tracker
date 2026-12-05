@@ -55,4 +55,19 @@ describe("serialize attribution", () => {
     expect(json.createdViaProxy).toBe(false);
     expect(json.owner).toBeUndefined();
   });
+
+  it("sets fromRecurring from the occurrence link", () => {
+    const linked = serializeTransaction({
+      ...baseTx(),
+      recurringOccurrence: { id: "occ" },
+    });
+    expect(linked.fromRecurring).toBe(true);
+    expect(JSON.stringify(linked)).not.toContain("definitionId");
+    expect(JSON.stringify(linked)).not.toContain("occ");
+
+    expect(serializeTransaction(baseTx()).fromRecurring).toBe(false);
+    expect(
+      serializeTransaction({ ...baseTx(), recurringOccurrence: null }).fromRecurring,
+    ).toBe(false);
+  });
 });

@@ -31,6 +31,7 @@ export type ApiTransaction = {
   effectiveAt: string;
   householdId: string | null;
   voidedAt: string | null;
+  fromRecurring: boolean;
   owner?: { id: string; name: string | null; email: string | null };
   recordedBy?: { id: string; name: string | null; email: string | null };
   lastUpdatedBy?: { id: string; name: string | null; email: string | null };

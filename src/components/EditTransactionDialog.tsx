@@ -36,6 +36,7 @@ export function EditTransactionDialog({
   const [effectiveAt, setEffectiveAt] = useState("");
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [originalHouseholdId, setOriginalHouseholdId] = useState<string | null>(null);
+  const [transferToAccountId, setTransferToAccountId] = useState("");
 
   useEffect(() => {
     if (!transaction) return;
@@ -46,6 +47,7 @@ export function EditTransactionDialog({
     setEffectiveAt(toDateTimeLocalValue(new Date(transaction.effectiveAt)));
     setHouseholdId(transaction.householdId);
     setOriginalHouseholdId(transaction.householdId);
+    setTransferToAccountId(transaction.transferToAccountId ?? "");
     // Convert minor → major for editing (2-digit default display)
     try {
       const minor = BigInt(transaction.amountMinor);
@@ -116,17 +118,29 @@ export function EditTransactionDialog({
           const ok = confirm("Removing the household tag will leave household views. Continue?");
           if (!ok) return;
         }
+        const isTransfer = transaction.type === "transfer";
         await apiFetch(`/api/v1/transactions/${transaction.id}`, {
           method: "PATCH",
-          body: JSON.stringify({
-            title,
-            description: description || null,
-            amountMinor: majorToMinorString(amountMajor),
-            accountId,
-            categoryId,
-            effectiveAt: dateTimeLocalToIso(effectiveAt),
-            householdId,
-          }),
+          body: JSON.stringify(
+            isTransfer
+              ? {
+                  title,
+                  description: description || null,
+                  amountMinor: majorToMinorString(amountMajor),
+                  accountId,
+                  transferToAccountId,
+                  effectiveAt: dateTimeLocalToIso(effectiveAt),
+                }
+              : {
+                  title,
+                  description: description || null,
+                  amountMinor: majorToMinorString(amountMajor),
+                  accountId,
+                  categoryId,
+                  effectiveAt: dateTimeLocalToIso(effectiveAt),
+                  householdId,
+                },
+          ),
         });
         onClose();
         onMutated?.();
@@ -172,6 +186,11 @@ export function EditTransactionDialog({
           <h2 id={titleId} className="font-[family-name:var(--font-display)] text-xl text-ink">
             Edit transaction
           </h2>
+          {transaction.fromRecurring ? (
+            <p className="mt-2 text-sm text-muted">
+              This save changes only this transaction. The recurring rule and other months stay the same.
+            </p>
+          ) : null}
           {transaction.createdViaProxy ||
           (transaction.createdByUserId &&
             transaction.userId &&
@@ -224,6 +243,23 @@ export function EditTransactionDialog({
                 ))}
               </select>
             </label>
+            {transaction.type === "transfer" ? (
+              <label className="block">
+                <span className="text-xs font-medium text-muted">To account</span>
+                <select
+                  required
+                  value={transferToAccountId}
+                  onChange={(e) => setTransferToAccountId(e.target.value)}
+                  className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+                >
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
             <label className="block">
               <span className="text-xs font-medium text-muted">Category</span>
               <select
@@ -245,6 +281,7 @@ export function EditTransactionDialog({
                 ) : null;
               })()}
             </label>
+            )}
             <label className="block">
               <span className="text-xs font-medium text-muted">Date</span>
               <input
@@ -255,7 +292,7 @@ export function EditTransactionDialog({
                 className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
               />
             </label>
-            {originalHouseholdId || householdId ? (
+            {transaction.type !== "transfer" && (originalHouseholdId || householdId) ? (
               <label className="flex items-center gap-2 text-sm text-muted">
                 <input
                   type="checkbox"
@@ -394,7 +431,7 @@ export function TransactionList({
                 {amountPrefix(tx)}
                 {formatMoneyDisplay(tx.amountMinor, tx.currency)}
               </span>
-              {tx.type !== "settlement" && tx.type !== "transfer" ? (
+              {tx.type !== "settlement" && (tx.type !== "transfer" || tx.fromRecurring) ? (
                 <button
                   type="button"
                   className="text-xs text-accent hover:underline"
