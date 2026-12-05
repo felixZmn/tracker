@@ -235,6 +235,7 @@ export async function listHouseholdTransactions(
       user: { select: { id: true, displayName: true, email: true } },
       createdBy: { select: { id: true, displayName: true, email: true } },
       updatedBy: { select: { id: true, displayName: true, email: true } },
+      recurringOccurrence: { select: { id: true } },
     },
     orderBy: [{ effectiveAt: "desc" }, { createdAt: "desc" }],
   });

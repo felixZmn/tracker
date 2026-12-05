@@ -132,6 +132,7 @@ export const TransactionPatchBodySchema = z.object({
   description: z.string().optional().nullable(),
   amountMinor: z.union([z.string(), z.number()]).optional(),
   accountId: z.string().min(1).optional(),
+  transferToAccountId: z.string().min(1).optional(),
   categoryId: z.string().min(1).optional().nullable(),
   effectiveAt: z.iso.datetime().optional(),
   householdId: z.string().min(1).optional().nullable(),

@@ -1,0 +1,232 @@
+openapi: 3.0.3
+info:
+  title: Tracker API — Edit posted recurring transactions (020)
+  version: 0.20.0
+  description: |
+    Delta on the existing transaction read and PATCH. No new path and no
+    migration. Money fields stay integer minor units as decimal strings.
+
+    fromRecurring is true when this transaction was posted by a recurring rule.
+    The PATCH updates that transaction only. It does not change the recurring
+    rule or any other month. RecurringOccurrence.yearMonth stays the scheduled
+    month even if effectiveAt moves.
+
+    A transfer is editable only when fromRecurring is true. A hand-entered
+    transfer and any settlement stay conflicts.
+servers:
+  - url: /api/v1
+
+paths:
+  /transactions:
+    get:
+      summary: List the caller's non-voided transactions
+      operationId: listTransactions
+      parameters:
+        - name: yearMonth
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: "^[0-9]{4}-[0-9]{2}$"
+      responses:
+        "200":
+          description: Transactions, each with fromRecurring
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Not signed in
+
+  /transactions/{transactionId}:
+    parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Read one transaction the caller may edit
+      operationId: getTransaction
+      responses:
+        "200":
+          description: Transaction with fromRecurring
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Not signed in
+        "403":
+          description: Caller may not view this transaction
+        "404":
+          description: Missing transaction
+    patch:
+      summary: Update one posted transaction
+      operationId: updateTransaction
+      description: |
+        Income and expense keep today's patch fields. A recurring transfer
+        also accepts transferToAccountId. The recurring rule is not written.
+        Occurrence yearMonth is not written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionPatch"
+      responses:
+        "200":
+          description: Updated transaction, including fromRecurring
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          description: |
+            validation_error. Missing title, amount not greater than zero,
+            archived or foreign account or category, currency mismatch,
+            transfer source equals destination, transferToAccountId on an
+            income or expense, category or household or split on a transfer.
+        "401":
+          description: Not signed in
+        "403":
+          description: forbidden. Caller may not edit this transaction. Row unchanged.
+        "404":
+          description: not_found. Missing or voided transaction.
+        "409":
+          description: |
+            conflict. Settlement transactions cannot be edited. Transfer
+            transactions cannot be edited when fromRecurring is false.
+
+  /households/{householdId}/dashboard/transactions:
+    get:
+      summary: Household incomes and expenses for one month
+      operationId: listHouseholdDashboardTransactions
+      description: |
+        Same list as feature 018. Each item includes fromRecurring so the
+        household edit screen can show the one-posting notice.
+      parameters:
+        - name: householdId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: yearMonth
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Household transactions with fromRecurring
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Transaction"
+        "401":
+          description: Not signed in
+        "403":
+          description: Not an active member
+
+components:
+  schemas:
+    Transaction:
+      type: object
+      required:
+        - id
+        - type
+        - title
+        - amountMinor
+        - currency
+        - accountId
+        - effectiveAt
+        - fromRecurring
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        type:
+          type: string
+          enum: [income, expense, settlement, transfer]
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+          description: Integer minor units as a decimal string
+        currency:
+          type: string
+        accountId:
+          type: string
+        transferToAccountId:
+          type: string
+          nullable: true
+        categoryId:
+          type: string
+          nullable: true
+        effectiveAt:
+          type: string
+          format: date-time
+        householdId:
+          type: string
+          nullable: true
+        voidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        fromRecurring:
+          type: boolean
+          description: True when a recurring rule posted this transaction
+    TransactionPatch:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+          description: Integer minor units as a decimal string, greater than zero
+        accountId:
+          type: string
+        transferToAccountId:
+          type: string
+          description: Recurring transfer destination. Rejected on income and expense.
+        categoryId:
+          type: string
+          nullable: true
+        effectiveAt:
+          type: string
+          format: date-time
+        householdId:
+          type: string
+          nullable: true
+        splitOverride:
+          type: array
+          nullable: true
+          description: Existing income and expense behavior. Rejected on a transfer.
+          items:
+            type: object
+            required: [userId, shareBps]
+            properties:
+              userId:
+                type: string
+              shareBps:
+                type: integer

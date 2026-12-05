@@ -1,6 +1,6 @@
 import type { Prisma, Transaction, TransactionType } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
-import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
+import { SanitizeError, sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
 import { assertPositiveMinor } from "@/src/server/domain/money";
 import { assertSharesSumToTotal } from "@/src/server/domain/split";
@@ -33,6 +33,7 @@ export type UpdateTransactionInput = {
   description?: string | null;
   amountMinor?: string | number | bigint;
   accountId?: string;
+  transferToAccountId?: string;
   categoryId?: string | null;
   effectiveAt?: string | Date;
   householdId?: string | null;
@@ -58,6 +59,41 @@ function parseEffectiveAt(raw: string | Date): Date {
     throw new ServiceError("validation_error", "effectiveAt must be a valid date-time");
   }
   return date;
+}
+
+function parseTitle(raw: string): string {
+  try {
+    return sanitizeText(raw, { maxLength: 200 });
+  } catch (error) {
+    if (error instanceof SanitizeError) {
+      throw new ServiceError("validation_error", error.message);
+    }
+    throw error;
+  }
+}
+
+const occurrenceInclude = { recurringOccurrence: { select: { id: true } } } as const;
+
+async function requireOwnerAccount(
+  db: Prisma.TransactionClient,
+  accountId: string,
+  ownerUserId: string,
+  currency: string,
+  missingCode: "not_found" | "validation_error",
+) {
+  const account = await db.account.findFirst({
+    where: { id: accountId, userId: ownerUserId },
+  });
+  if (!account) {
+    throw new ServiceError(missingCode, "Account not found");
+  }
+  if (account.archivedAt) {
+    throw new ServiceError("validation_error", "Account is archived");
+  }
+  if (account.currency !== currency) {
+    throw new ServiceError("validation_error", "Account currency mismatch");
+  }
+  return account;
 }
 
 async function markSettlementsStale(
@@ -95,6 +131,7 @@ export async function listTransactions(userId: string, yearMonth?: string) {
       user: { select: { id: true, displayName: true, email: true } },
       createdBy: { select: { id: true, displayName: true, email: true } },
       updatedBy: { select: { id: true, displayName: true, email: true } },
+      recurringOccurrence: { select: { id: true } },
     },
     orderBy: [{ effectiveAt: "desc" }, { createdAt: "desc" }],
   });
@@ -111,6 +148,7 @@ export async function getTransactionForActor(
       user: { select: { id: true, displayName: true, email: true } },
       createdBy: { select: { id: true, displayName: true, email: true } },
       updatedBy: { select: { id: true, displayName: true, email: true } },
+      recurringOccurrence: { select: { id: true } },
     },
   });
   if (!tx) {
@@ -281,6 +319,7 @@ export async function updateTransaction(
   return prisma.$transaction(async (db) => {
     const existing = await db.transaction.findFirst({
       where: { id: transactionId, voidedAt: null },
+      include: occurrenceInclude,
     });
     if (!existing) {
       throw new ServiceError("not_found", "Transaction not found");
@@ -291,7 +330,78 @@ export async function updateTransaction(
       throw new ServiceError("conflict", "Settlement transactions cannot be edited");
     }
     if (existing.type === "transfer") {
-      throw new ServiceError("conflict", "Transfer transactions cannot be edited");
+      if (!existing.recurringOccurrence) {
+        throw new ServiceError("conflict", "Transfer transactions cannot be edited");
+      }
+      if (input.categoryId !== undefined) {
+        throw new ServiceError("validation_error", "Transfers have no category");
+      }
+      if (input.householdId !== undefined) {
+        throw new ServiceError("validation_error", "Transfers are not household transactions");
+      }
+      if (input.splitOverride !== undefined) {
+        throw new ServiceError("validation_error", "splitOverride is not allowed for transfers");
+      }
+
+      const data: {
+        title?: string;
+        description?: string | null;
+        amountMinor?: bigint;
+        accountId?: string;
+        transferToAccountId?: string;
+        effectiveAt?: Date;
+        updatedByUserId: string;
+      } = { updatedByUserId: actorUserId };
+
+      if (input.title !== undefined) data.title = parseTitle(input.title);
+      if (input.description !== undefined) {
+        data.description =
+          input.description === null
+            ? null
+            : (sanitizeOptionalText(input.description, { maxLength: 2000 }) ?? null);
+      }
+      if (input.amountMinor !== undefined) data.amountMinor = parseAmountMinor(input.amountMinor);
+      if (input.effectiveAt !== undefined) data.effectiveAt = parseEffectiveAt(input.effectiveAt);
+
+      const nextFrom = input.accountId ?? existing.accountId;
+      const nextTo = input.transferToAccountId ?? existing.transferToAccountId;
+      if (!nextTo) {
+        throw new ServiceError("validation_error", "transferToAccountId is required for transfers");
+      }
+      if (nextFrom === nextTo) {
+        throw new ServiceError("validation_error", "fromAccountId and toAccountId must differ");
+      }
+      if (input.accountId !== undefined || input.transferToAccountId !== undefined) {
+        const from = await requireOwnerAccount(
+          db,
+          nextFrom,
+          existing.userId,
+          existing.currency,
+          "validation_error",
+        );
+        const to = await requireOwnerAccount(
+          db,
+          nextTo,
+          existing.userId,
+          existing.currency,
+          "validation_error",
+        );
+        data.accountId = from.id;
+        data.transferToAccountId = to.id;
+      }
+
+      return db.transaction.update({
+        where: { id: transactionId },
+        data,
+        include: occurrenceInclude,
+      });
+    }
+
+    if (input.transferToAccountId !== undefined) {
+      throw new ServiceError(
+        "validation_error",
+        "transferToAccountId is only valid for transfers",
+      );
     }
 
     const ownerUserId = existing.userId;
@@ -309,7 +419,7 @@ export async function updateTransaction(
     } = { updatedByUserId: actorUserId };
 
     if (input.title !== undefined) {
-      data.title = sanitizeText(input.title, { maxLength: 200 });
+      data.title = parseTitle(input.title);
     }
     if (input.description !== undefined) {
       if (input.description === null) {
@@ -325,15 +435,13 @@ export async function updateTransaction(
       data.effectiveAt = parseEffectiveAt(input.effectiveAt);
     }
     if (input.accountId !== undefined) {
-      const account = await db.account.findFirst({
-        where: { id: input.accountId, userId: ownerUserId, archivedAt: null },
-      });
-      if (!account) {
-        throw new ServiceError("not_found", "Account not found");
-      }
-      if (account.currency !== existing.currency) {
-        throw new ServiceError("validation_error", "Account currency mismatch");
-      }
+      const account = await requireOwnerAccount(
+        db,
+        input.accountId,
+        ownerUserId,
+        existing.currency,
+        "not_found",
+      );
       data.accountId = account.id;
     }
     if (input.categoryId !== undefined) {
@@ -341,10 +449,13 @@ export async function updateTransaction(
         data.categoryId = null;
       } else {
         const category = await db.category.findFirst({
-          where: { id: input.categoryId, userId: ownerUserId, archivedAt: null },
+          where: { id: input.categoryId, userId: ownerUserId },
         });
         if (!category) {
           throw new ServiceError("not_found", "Category not found");
+        }
+        if (category.archivedAt) {
+          throw new ServiceError("validation_error", "Category is archived");
         }
         if (category.kind !== existing.type) {
           throw new ServiceError("validation_error", "Category kind must match transaction type");
@@ -425,6 +536,7 @@ export async function updateTransaction(
     return db.transaction.update({
       where: { id: transactionId },
       data: data as Prisma.TransactionUncheckedUpdateInput,
+      include: occurrenceInclude,
     });
   });
 }

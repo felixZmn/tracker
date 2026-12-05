@@ -38,7 +38,7 @@ export function serializeCategory(category: Category) {
 }
 
 export function serializeTransaction(
-  tx: Transaction,
+  tx: Transaction & { recurringOccurrence?: { id: string } | null },
   attribution?: {
     owner?: Pick<User, "id" | "displayName" | "email"> | null;
     recordedBy?: Pick<User, "id" | "displayName" | "email"> | null;
@@ -72,6 +72,7 @@ export function serializeTransaction(
     householdId: tx.householdId,
     splitOverride: tx.splitOverride ?? null,
     voidedAt: tx.voidedAt?.toISOString() ?? null,
+    fromRecurring: tx.recurringOccurrence != null,
     ...(attribution?.owner ? { owner: attrUser(attribution.owner) } : {}),
     ...(attribution?.recordedBy ? { recordedBy: attrUser(attribution.recordedBy) } : {}),
     ...(attribution?.lastUpdatedBy ? { lastUpdatedBy: attrUser(attribution.lastUpdatedBy) } : {}),

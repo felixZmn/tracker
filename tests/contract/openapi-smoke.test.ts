@@ -58,6 +58,8 @@ const CRITICAL_019 = [
   "label",
 ];
 
+const CRITICAL_020 = ["fromRecurring", "transferToAccountId"];
+
 const CRITICAL_007 = [
   "/transactions",
   "/recurring",
@@ -135,6 +137,16 @@ describe("openapi smoke", () => {
       "utf8",
     );
     for (const path of CRITICAL_019) {
+      expect(yaml).toContain(path);
+    }
+  });
+
+  it("lists critical 020 posted-recurring edit fields", () => {
+    const yaml = readFileSync(
+      resolve("specs/020-edit-recurring-transactions/contracts/openapi.yaml"),
+      "utf8",
+    );
+    for (const path of CRITICAL_020) {
       expect(yaml).toContain(path);
     }
   });
