@@ -10,9 +10,9 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  if (session?.error === "UpsertUser") {
+  if (session?.error === "UpsertUser" || session?.error === "UserMissing") {
     await signOut({ redirect: false });
-    redirect("/sign-in?error=UpsertUser");
+    redirect(`/sign-in?error=${session.error}`);
   }
   if (!session?.user) {
     redirect("/sign-in?error=SessionRequired");

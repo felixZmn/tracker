@@ -132,14 +132,14 @@ export function householdMemberLabel(
 export type HouseholdRosterMember = {
   userId: string;
   displayName: string | null;
-  email: string | null;
   label: string;
   shareBps: number;
 };
 
 export type HouseholdRosterPendingInvite = {
   id: string;
-  inviteeEmail: string;
+  inviteeEmail: string | null;
+  inviteeLabel: string | null;
   expiresAt: Date | null;
 };
 
@@ -172,6 +172,9 @@ export async function listHouseholdRoster(
         status: "pending",
         OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
+      include: {
+        invitee: { select: { displayName: true, email: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
   ]);
@@ -182,13 +185,17 @@ export async function listHouseholdRoster(
     items: memberships.map((m) => ({
       userId: m.userId,
       displayName: m.user.displayName,
-      email: m.user.email,
       label: householdMemberLabel(m.user),
       shareBps: shareByUser.get(m.userId) ?? 0,
     })),
     pendingInvites: pendingInvites.map((p) => ({
       id: p.id,
       inviteeEmail: p.inviteeEmail,
+      inviteeLabel:
+        p.inviteeEmail ??
+        p.invitee?.displayName?.trim() ??
+        p.invitee?.email ??
+        (p.inviteeUserId ? "Invited member" : null),
       expiresAt: p.expiresAt,
     })),
   };
@@ -201,6 +208,11 @@ export function assertShareBpsTotal(shares: ShareBpsInput[]) {
       "validation_error",
       `shareBps must sum to ${SHARE_BPS_TOTAL}, got ${sum}`,
     );
+  }
+  for (const s of shares) {
+    if (!Number.isInteger(s.shareBps) || s.shareBps < 0) {
+      throw new ServiceError("validation_error", "shareBps must be a non-negative integer");
+    }
   }
 }
 
@@ -231,7 +243,10 @@ export async function createSplitRatioVersion(
   const activeIds = new Set(activeMembers.map((m) => m.userId));
   for (const s of shares) {
     if (!activeIds.has(s.userId)) {
-      throw new ServiceError("validation_error", `User ${s.userId} is not an active member`);
+      throw new ServiceError(
+        "validation_error",
+        "Split must include exactly all active members",
+      );
     }
   }
   if (shares.length !== activeIds.size) {
@@ -239,6 +254,20 @@ export async function createSplitRatioVersion(
   }
 
   const from = effectiveFrom ?? new Date();
+
+  const lastSettled = await prisma.settlement.findFirst({
+    where: { householdId, status: { in: ["active", "stale"] } },
+    orderBy: { yearMonth: "desc" },
+  });
+  if (lastSettled) {
+    const { end: settledMonthEnd } = utcMonthRange(lastSettled.yearMonth);
+    if (from.getTime() < settledMonthEnd.getTime()) {
+      throw new ServiceError(
+        "validation_error",
+        "Split ratios cannot change for a month that already has a settlement",
+      );
+    }
+  }
 
   return prisma.$transaction(async (tx) => {
     await tx.splitRatioVersion.updateMany({
@@ -303,9 +332,9 @@ export async function listSplitRatioVersions(userId: string, householdId: string
 }
 
 /**
- * Backdate the earliest split version when `at` falls before any coverage.
- * Needed for CSV imports / historical household tags after a household was
- * created mid-year (initial split starts at the creation UTC month).
+ * Write-path helper: backdate the earliest split version when `at` falls before
+ * any coverage (CSV imports / historical household tags). Must not be called
+ * from read-only paths — use getEffectiveShares for reads.
  */
 export async function ensureSplitCoversDate(
   householdId: string,
@@ -326,6 +355,21 @@ export async function ensureSplitCoversDate(
   if (coverFrom.getTime() >= earliest.effectiveFrom.getTime()) {
     return;
   }
+
+  const lastSettled = await tx.settlement.findFirst({
+    where: { householdId, status: { in: ["active", "stale"] } },
+    orderBy: { yearMonth: "desc" },
+  });
+  if (lastSettled) {
+    const { end: settledMonthEnd } = utcMonthRange(lastSettled.yearMonth);
+    if (coverFrom.getTime() < settledMonthEnd.getTime()) {
+      throw new ServiceError(
+        "validation_error",
+        "Cannot extend split coverage into a settled month",
+      );
+    }
+  }
+
   await tx.splitRatioVersion.update({
     where: { id: earliest.id },
     data: { effectiveFrom: coverFrom },
@@ -337,7 +381,6 @@ export async function getEffectiveShares(
   at: Date,
   tx: Prisma.TransactionClient | typeof prisma = prisma,
 ): Promise<ShareBpsInput[]> {
-  await ensureSplitCoversDate(householdId, at, tx);
   const version = await tx.splitRatioVersion.findFirst({
     where: {
       householdId,

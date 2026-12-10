@@ -8,6 +8,7 @@ type SearchParams = Promise<{ callbackUrl?: string; error?: string }>;
 function signInErrorMessage(code: string | undefined): string | null {
   switch (code) {
     case "UpsertUser":
+    case "UserMissing":
     case "AccountLink":
     case "SessionRequired":
     case "OAuthCallback":
@@ -28,11 +29,12 @@ export default async function SignInPage({
   const params = await searchParams;
   const session = await auth();
 
-  // Broken JWT (IdP ok, DB link failed): clear it and show a real error.
-  if (session?.error === "UpsertUser") {
+  // Broken JWT (IdP ok, DB link failed / user gone): clear it and show a real error.
+  if (session?.error === "UpsertUser" || session?.error === "UserMissing") {
+    const code = session.error;
     await signOut({ redirect: false });
     redirect(
-      `/sign-in?error=UpsertUser${params.callbackUrl ? `&callbackUrl=${encodeURIComponent(safeCallbackUrl(params.callbackUrl))}` : ""}`,
+      `/sign-in?error=${code}${params.callbackUrl ? `&callbackUrl=${encodeURIComponent(safeCallbackUrl(params.callbackUrl))}` : ""}`,
     );
   }
 

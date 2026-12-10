@@ -7,6 +7,7 @@ import {
   dateTimeLocalToIso,
   toDateTimeLocalValue,
 } from "@/src/lib/datetime-local";
+import { majorToMinorString } from "@/src/lib/currency-digits";
 
 type TransferDialogProps = {
   open: boolean;
@@ -53,25 +54,13 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
 
   if (!open) return null;
 
-  function majorToMinorString(major: string): string {
-    const trimmed = major.trim();
-    if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-      throw new Error("Enter a valid amount");
-    }
-    const [whole, frac = ""] = trimmed.split(".");
-    if (frac.length > 2) throw new Error("Too many decimal places");
-    const padded = frac.padEnd(2, "0");
-    const combined = `${whole}${padded}`.replace(/^0+(?=\d)/, "") || "0";
-    if (combined === "0") throw new Error("Amount must be greater than zero");
-    return combined;
-  }
-
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (fromAccountId === toAccountId) {
       setError("Choose two different accounts");
       return;
     }
+    const from = accounts.find((a) => a.id === fromAccountId);
     setError(null);
     startTransition(async () => {
       try {
@@ -80,7 +69,7 @@ export function TransferDialog({ open, onClose }: TransferDialogProps) {
           body: JSON.stringify({
             fromAccountId,
             toAccountId,
-            amountMinor: majorToMinorString(amountMajor),
+            amountMinor: majorToMinorString(amountMajor, from?.currency ?? "EUR"),
             title,
             effectiveAt: dateTimeLocalToIso(effectiveAt),
           }),

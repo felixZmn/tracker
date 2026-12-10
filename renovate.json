@@ -1,6 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "group:allNonMajor"],
+  "extends": [
+    "config:recommended",
+    "group:allNonMajor",
+    "helpers:pinGitHubActionDigests"
+  ],
   "schedule": ["before 6am on Monday"],
   "timezone": "UTC",
   "dependencyDashboard": true,
@@ -13,7 +17,7 @@
       "matchPackageNames": ["*"],
       "groupName": "all non-major dependencies",
       "groupSlug": "all-minor-patch",
-      "minimumReleaseAge": null,
+      "minimumReleaseAge": "3 days",
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true

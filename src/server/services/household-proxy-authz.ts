@@ -5,6 +5,8 @@ export type SharedListTxFields = {
   userId: string;
   householdId: string | null;
   createdViaProxy: boolean;
+  /** Transaction type — co-member shared-list mutate is expense-only (FR-004). */
+  type: string;
 };
 
 /** Both users must be active members of the same given household. */
@@ -48,16 +50,30 @@ export async function shareActiveHousehold(
 }
 
 /**
- * Shared-list mutate (FR-004): owner always; non-owner if co-members of the
- * tagged household, or (untagged + createdViaProxy) co-members of any shared
- * household. When householdId is set, never fall through to a different
- * household's co-membership.
+ * Shared-list mutate (FR-004): owner of untagged rows always; owner of
+ * household-tagged rows only while still an active member; co-members only for
+ * expenses that are household-tagged or proxy-created.
  */
 export async function canSharedListMutateTransaction(
   actorUserId: string,
   tx: SharedListTxFields,
 ): Promise<boolean> {
-  if (actorUserId === tx.userId) return true;
+  if (actorUserId === tx.userId) {
+    if (!tx.householdId) return true;
+    const membership = await prisma.householdMembership.findFirst({
+      where: {
+        householdId: tx.householdId,
+        userId: actorUserId,
+        status: "active",
+      },
+    });
+    return membership != null;
+  }
+
+  // FR-004: co-member shared-list mutate is expense-only.
+  if (tx.type !== "expense") {
+    return false;
+  }
 
   if (tx.householdId) {
     const [actor, owner] = await Promise.all([

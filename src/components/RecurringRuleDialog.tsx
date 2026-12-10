@@ -83,7 +83,9 @@ export function RecurringRuleDialog({
         setKind(rule.kind);
         setTitle(rule.title);
         setDescription(rule.description ?? "");
-        setAmountMajor(minorToMajorString(rule.amountMinor));
+        setAmountMajor(
+          minorToMajorString(rule.amountMinor, rule.currency ?? "EUR"),
+        );
         setAccountId(rule.accountId);
         setTransferToAccountId(rule.transferToAccountId ?? "");
         setCategoryId(rule.categoryId ?? "");
@@ -211,7 +213,11 @@ export function RecurringRuleDialog({
     setError(null);
     startTransition(async () => {
       try {
-        const amountMinor = majorToMinorString(amountMajor);
+        const selectedAccount = accounts.find((a) => a.id === accountId);
+        const amountMinor = majorToMinorString(
+          amountMajor,
+          selectedAccount?.currency ?? rule?.currency ?? "EUR",
+        );
         const body: Record<string, unknown> = {
           title,
           description: description.trim() ? description : null,

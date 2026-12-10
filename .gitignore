@@ -43,6 +43,11 @@ yarn-error.log*
 .env*.local
 !.env.example
 
+# Local data dumps (never commit)
+excel-data.txt
+*.local.*
+/data/
+
 # vercel
 .vercel
 

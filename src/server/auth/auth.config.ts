@@ -3,7 +3,7 @@ import { resolveAuthEnv } from "@/src/server/auth/env";
 
 /**
  * Edge-compatible Auth.js config (no Prisma / Node-only imports).
- * Used by middleware. Full callbacks with user upsert live in auth.ts.
+ * Used by proxy. Full callbacks with user upsert live in auth.ts.
  */
 const authEnv = resolveAuthEnv();
 const oidcIssuer = authEnv.oidcIssuer;
@@ -39,6 +39,8 @@ export const authConfig = {
   ],
   session: {
     strategy: "jwt",
+    maxAge: 24 * 60 * 60,
+    updateAge: 60 * 60,
   },
   pages: {
     signIn: "/sign-in",

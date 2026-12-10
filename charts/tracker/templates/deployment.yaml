@@ -17,6 +17,7 @@ spec:
     metadata:
       labels:
         {{- include "tracker.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: web
     spec:
       serviceAccountName: {{ include "tracker.serviceAccountName" . }}
       automountServiceAccountToken: false

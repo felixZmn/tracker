@@ -82,8 +82,14 @@ export function poolConfigFromDatabaseUrl(
     !explicitDisable && (explicitEnable || !isLocalDbHost(host));
 
   if (wantsSsl) {
+    const production = process.env.NODE_ENV === "production";
+    const allowInsecure =
+      process.env.DATABASE_SSL_INSECURE === "1" ||
+      process.env.DATABASE_SSL_INSECURE === "true";
+    // Production defaults to certificate verification; opt out explicitly for
+    // broken/self-signed lab certs via DATABASE_SSL_INSECURE=1.
     pool.ssl =
-      sslMode === "verify-full" || sslMode === "verify-ca"
+      sslMode === "verify-full" || sslMode === "verify-ca" || (production && !allowInsecure)
         ? true
         : { rejectUnauthorized: false };
   }

@@ -1,9 +1,26 @@
 import { z } from "zod";
 
-/** Integer minor units as string or bigint-compatible input for JSON APIs. */
+/** Integer minor units as string or bigint-compatible input for JSON APIs (≤16 digits). */
 export const MoneyMinorSchema = z
-  .union([z.string().regex(/^-?\d+$/), z.number().int().safe(), z.bigint()])
-  .transform((v) => (typeof v === "bigint" ? v : BigInt(v)));
+  .union([
+    z.string().regex(/^-?\d{1,16}$/),
+    z.number().int().safe(),
+    z.bigint(),
+  ])
+  .transform((v) => {
+    const asBig = typeof v === "bigint" ? v : BigInt(v);
+    const abs = asBig < 0n ? -asBig : asBig;
+    if (abs.toString().length > 16) {
+      throw new z.ZodError([
+        {
+          code: "custom",
+          message: "amountMinor exceeds allowed magnitude",
+          path: [],
+        },
+      ]);
+    }
+    return asBig;
+  });
 
 /** UTC calendar month YYYY-MM */
 export const YearMonthSchema = z
@@ -17,9 +34,12 @@ export const CurrencyCodeSchema = z
   .regex(/^[A-Za-z]{3}$/, "currency must be ISO 4217")
   .transform((c) => c.toUpperCase());
 
-/** Positive integer minor units (transfers, recurring amounts). */
+/** Positive integer minor units (transfers, recurring amounts), ≤16 digits. */
 export const PositiveMoneyMinorSchema = z
-  .union([z.string().regex(/^[1-9]\d*$/), z.number().int().positive()])
+  .union([
+    z.string().regex(/^[1-9]\d{0,15}$/),
+    z.number().int().positive().safe(),
+  ])
   .transform((v) => BigInt(v));
 
 /** Calendar day of month for monthly recurrence (1–31). */
@@ -88,14 +108,14 @@ export const MemberExitRequestSchema = z.object({
 export const HouseholdMemberSchema = z.object({
   userId: z.string().min(1),
   displayName: z.string().nullable().optional(),
-  email: z.string().nullable().optional(),
   label: z.string().min(1),
   shareBps: z.number().int().min(0).max(10000),
 });
 
 export const PendingHouseholdInviteSchema = z.object({
   id: z.string().min(1),
-  inviteeEmail: z.email(),
+  inviteeEmail: z.email().nullable().optional(),
+  inviteeLabel: z.string().nullable().optional(),
   expiresAt: z.iso.datetime().nullable().optional(),
 });
 
@@ -111,18 +131,35 @@ export type HouseholdRosterDto = z.infer<typeof HouseholdRosterSchema>;
 /** Optional designated owner for proxy create (defaults to session user). */
 export const OwnerUserIdSchema = z.string().min(1);
 
+const AmountMinorInputSchema = z.union([
+  z.string().regex(/^-?\d{1,16}$/),
+  z.number().int().safe(),
+]);
+
+const EffectiveAtSchema = z
+  .string()
+  .min(1)
+  .refine((value) => {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return false;
+    const min = Date.UTC(2000, 0, 1);
+    const max = Date.now() + 5 * 365.25 * 24 * 60 * 60 * 1000;
+    const t = d.getTime();
+    return t >= min && t <= max;
+  }, "effectiveAt out of allowed range");
+
 export const TransactionCreateBodySchema = z.object({
   type: z.enum(["income", "expense"]),
   title: z.string().min(1),
   description: z.string().optional().nullable(),
-  amountMinor: z.union([z.string(), z.number()]),
+  amountMinor: AmountMinorInputSchema,
   accountId: z.string().min(1),
   categoryId: z.string().min(1),
-  effectiveAt: z.string().min(1),
+  effectiveAt: EffectiveAtSchema,
   householdId: z.string().min(1).optional().nullable(),
   ownerUserId: OwnerUserIdSchema.optional(),
   splitOverride: z
-    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .array(z.object({ userId: z.string().min(1), shareBps: z.number().int().min(0).max(10000) }))
     .optional()
     .nullable(),
 });
@@ -130,14 +167,14 @@ export const TransactionCreateBodySchema = z.object({
 export const TransactionPatchBodySchema = z.object({
   title: z.string().min(1).optional(),
   description: z.string().optional().nullable(),
-  amountMinor: z.union([z.string(), z.number()]).optional(),
+  amountMinor: AmountMinorInputSchema.optional(),
   accountId: z.string().min(1).optional(),
   transferToAccountId: z.string().min(1).optional(),
   categoryId: z.string().min(1).optional().nullable(),
   effectiveAt: z.iso.datetime().optional(),
   householdId: z.string().min(1).optional().nullable(),
   splitOverride: z
-    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .array(z.object({ userId: z.string().min(1), shareBps: z.number().int().min(0).max(10000) }))
     .optional()
     .nullable(),
 });
@@ -146,7 +183,7 @@ export const RecurringCreateBodySchema = z.object({
   kind: z.enum(["income", "expense", "transfer"]),
   title: z.string().min(1),
   description: z.string().optional().nullable(),
-  amountMinor: z.union([z.string(), z.number()]),
+  amountMinor: AmountMinorInputSchema,
   accountId: z.string().min(1),
   categoryId: z.string().min(1).optional().nullable(),
   transferToAccountId: z.string().min(1).optional().nullable(),
@@ -155,7 +192,7 @@ export const RecurringCreateBodySchema = z.object({
   ownerUserId: OwnerUserIdSchema.optional(),
   active: z.boolean().optional(),
   splitOverride: z
-    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .array(z.object({ userId: z.string().min(1), shareBps: z.number().int().min(0).max(10000) }))
     .optional()
     .nullable(),
 });
@@ -164,7 +201,7 @@ export const RecurringPatchBodySchema = z.object({
   kind: z.enum(["income", "expense", "transfer"]).optional(),
   title: z.string().min(1).optional(),
   description: z.string().optional().nullable(),
-  amountMinor: z.union([z.string(), z.number()]).optional(),
+  amountMinor: AmountMinorInputSchema.optional(),
   accountId: z.string().min(1).optional(),
   categoryId: z.string().min(1).optional().nullable(),
   transferToAccountId: z.string().min(1).optional().nullable(),
@@ -173,7 +210,7 @@ export const RecurringPatchBodySchema = z.object({
   ownerUserId: OwnerUserIdSchema.optional(),
   active: z.boolean().optional(),
   splitOverride: z
-    .array(z.object({ userId: z.string(), shareBps: z.number().int() }))
+    .array(z.object({ userId: z.string().min(1), shareBps: z.number().int().min(0).max(10000) }))
     .optional()
     .nullable(),
 });

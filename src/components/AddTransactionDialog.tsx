@@ -12,6 +12,7 @@ import {
   dateTimeLocalToIso,
   toDateTimeLocalValue,
 } from "@/src/lib/datetime-local";
+import { majorToMinorString } from "@/src/lib/currency-digits";
 
 type AddTransactionDialogProps = {
   open: boolean;
@@ -93,24 +94,6 @@ export function AddTransactionDialog({ open, onClose }: AddTransactionDialogProp
   if (!open) return null;
 
   const filteredCategories = categories.filter((c) => c.kind === type);
-
-  function majorToMinorString(major: string, currency: string): string {
-    const digits = ["JPY", "KRW", "VND"].includes(currency.toUpperCase()) ? 0 : 2;
-    const trimmed = major.trim();
-    if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-      throw new Error("Enter a valid amount");
-    }
-    const [whole, frac = ""] = trimmed.split(".");
-    if (frac.length > digits) {
-      throw new Error("Too many decimal places");
-    }
-    const padded = frac.padEnd(digits, "0");
-    const combined = `${whole}${padded}`.replace(/^0+(?=\d)/, "") || "0";
-    if (combined === "0") {
-      throw new Error("Amount must be greater than zero");
-    }
-    return combined;
-  }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();

@@ -24,21 +24,24 @@ Packages on ghcr.io are **private**. Configure `imagePullSecrets` for the cluste
 | `service.type` | `ClusterIP` | No Ingress/Gateway unless enabled |
 | `ingress.enabled` | `false` | Enable for Ingress exposure |
 | `gateway.enabled` | `false` | Enable for Gateway API HTTPRoute |
-| `postgresql.enabled` | `true` | Bundled Bitnami PostgreSQL with durable PVC |
+| `postgresql.enabled` | `true` | Bundled Bitnami PostgreSQL (convenience/dev). **Production: set `false` and use `externalDatabase`.** |
+| `postgresql.image.tag` | pinned (not `latest`) | Override digest in overlays when available |
 | `postgresql.primary.persistence.enabled` | `true` | Data survives pod restarts |
+| `networkPolicy.enabled` | `true` | Ingress+egress policy for app pods (`component: web`) |
 
 **At most one** of `ingress.enabled` / `gateway.enabled` may be true. Both false = ClusterIP-only (supported).
 
 App and scheduler pods run as non-root (uid 1001), drop all capabilities, use a
 read-only root filesystem with an `emptyDir` on `/tmp`, and do not mount a
 service-account token. Default CPU/memory requests and limits are set under
-`resources` and apply to both the Deployment and the CronJob.
+`resources` and apply to both the Deployment and the CronJob. The Service selects
+only `app.kubernetes.io/component: web` so CronJob pods are never load-balanced.
 
-### NetworkPolicy (opt-in)
+### NetworkPolicy
 
-`networkPolicy.enabled` defaults to `false`. When enabled, the chart creates an
-**ingress-only** NetworkPolicy for the app pods (same labels as the Deployment /
-CronJob selectors). It always allows the in-namespace recurring-scheduler job.
+`networkPolicy.enabled` defaults to `true`. The chart creates a
+NetworkPolicy for the app pods (`component: web`). It always allows the
+in-namespace recurring-scheduler job.
 Add Gateway or Ingress controller peers under `networkPolicy.ingress`. Egress is
 not restricted. Postgres pods are not selected.
 
@@ -84,7 +87,7 @@ Set `app.existingSecret: tracker-app`, `app.appBaseUrl` to the Tracker public or
 
 For bundled Postgres, set `postgresql.auth.password` at install time (or `postgresql.auth.existingSecret`). Do **not** commit real passwords.
 
-For external DB: `postgresql.enabled=false` and `externalDatabase.existingSecret` with key `database-url` (full `DATABASE_URL`).
+For external DB: `postgresql.enabled=false` and `externalDatabase.existingSecret` with key `database-url` (full `DATABASE_URL`). Prefer `sslmode=verify-full` (with a CA) for hardened external Postgres; the chart default is `require` for CNPG compatibility. In production the app verifies TLS certificates unless `DATABASE_SSL_INSECURE=1` is set explicitly.
 
 ### Crunchy Postgres Operator
 
