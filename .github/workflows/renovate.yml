@@ -20,11 +20,11 @@ jobs:
       # Renovate 44 requires Node ^24.11.0 (it refuses to start on Node 26).
       # pnpm and helm must be on PATH: npx renovate is not a Containerbase image,
       # so binarySource falls back to "global" and lockfile updates spawn those CLIs.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7.0.0
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24.21.0"
-      - uses: azure/setup-helm@v5
+      - uses: azure/setup-helm@v5.1.0
         with:
           version: v4.2.4
 
