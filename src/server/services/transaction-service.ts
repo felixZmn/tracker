@@ -149,7 +149,7 @@ export async function getTransactionForActor(
   transactionId: string,
 ) {
   const tx = await prisma.transaction.findFirst({
-    where: { id: transactionId },
+    where: { id: transactionId, voidedAt: null },
     include: {
       user: { select: { id: true, displayName: true, email: true } },
       createdBy: { select: { id: true, displayName: true, email: true } },

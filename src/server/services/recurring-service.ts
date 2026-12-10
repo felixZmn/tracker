@@ -4,6 +4,7 @@ import { logError } from "@/src/server/api/log";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import {
+  ensureSplitCoversDate,
   getHouseholdForMember,
   type ShareBpsInput,
 } from "@/src/server/services/household-service";
@@ -694,6 +695,9 @@ export async function processDueMonthsForDefinition(
         }
 
         const createdByUserId = definition.createdByUserId;
+        if (definition.householdId && definition.kind !== "transfer") {
+          await ensureSplitCoversDate(definition.householdId, occurrence, tx);
+        }
         const txData =
           definition.kind === "transfer"
             ? {
