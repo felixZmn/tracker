@@ -1,41 +1,9 @@
 /**
  * Integer minor-unit money helpers. Never use IEEE-754 floats for money math.
  */
+import { minorDigitsForCurrency } from "@/src/lib/currency-digits";
 
-const MINOR_DIGITS: Record<string, number> = {
-  // Common ISO 4217 minor units; default 2 when unknown
-  BHD: 3,
-  IQD: 3,
-  JOD: 3,
-  KWD: 3,
-  LYD: 3,
-  OMR: 3,
-  TND: 3,
-  CLF: 4,
-  UYW: 4,
-  BIF: 0,
-  CLP: 0,
-  DJF: 0,
-  GNF: 0,
-  ISK: 0,
-  JPY: 0,
-  KMF: 0,
-  KRW: 0,
-  PYG: 0,
-  RWF: 0,
-  UGX: 0,
-  UYI: 0,
-  VND: 0,
-  VUV: 0,
-  XAF: 0,
-  XOF: 0,
-  XPF: 0,
-};
-
-export function minorDigitsForCurrency(currency: string): number {
-  const code = currency.toUpperCase();
-  return MINOR_DIGITS[code] ?? 2;
-}
+export { minorDigitsForCurrency };
 
 /**
  * Parse a decimal money string (e.g. "12.34") into minor units.

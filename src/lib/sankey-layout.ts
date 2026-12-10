@@ -55,8 +55,17 @@ export type LabelBounds = {
 const HUB_ID = "hub:cashflow";
 
 function linkValue(amountMinor: string): number {
-  const value = Number(amountMinor);
-  return Number.isFinite(value) && value > 0 ? value : 0;
+  try {
+    const value = BigInt(amountMinor);
+    if (value <= 0n) return 0;
+    // Scale via bigint so values near 2^53 stay ordered for layout ratios.
+    if (value <= BigInt(Number.MAX_SAFE_INTEGER)) {
+      return Number(value);
+    }
+    return Number(value / 10000n);
+  } catch {
+    return 0;
+  }
 }
 
 function labelXForSide(

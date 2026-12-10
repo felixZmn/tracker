@@ -3,15 +3,21 @@ import { prisma } from "@/src/server/db/prisma";
 import { SanitizeError, sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
 import { assertPositiveMinor } from "@/src/server/domain/money";
-import { assertSharesSumToTotal } from "@/src/server/domain/split";
 import { MoneyMinorSchema, YearMonthSchema } from "@/src/lib/schemas";
 import { utcMonthRange } from "@/src/server/api/serialize";
 import { voidTransfer } from "@/src/server/services/transfer-service";
-import { getEffectiveShares } from "@/src/server/services/household-service";
+import {
+  ensureSplitCoversDate,
+  getEffectiveShares,
+} from "@/src/server/services/household-service";
 import {
   assertActiveCoMembers,
   assertCanSharedListMutate,
 } from "@/src/server/services/household-proxy-authz";
+import {
+  assertSplitOverrideValid,
+  replaceTransactionSplitShares,
+} from "@/src/server/services/split-override";
 
 export type SplitShareInput = { userId: string; shareBps: number };
 
@@ -267,16 +273,10 @@ export async function createTransaction(
       }
       householdId = input.householdId;
       if (input.splitOverride?.length) {
-        try {
-          assertSharesSumToTotal(input.splitOverride);
-        } catch (e) {
-          throw new ServiceError(
-            "validation_error",
-            e instanceof Error ? e.message : "Invalid split override",
-          );
-        }
+        await assertSplitOverrideValid(householdId, input.splitOverride, db);
         splitOverride = input.splitOverride;
       } else {
+        await ensureSplitCoversDate(householdId, effectiveAt, db);
         await getEffectiveShares(householdId, effectiveAt, db);
       }
     }
@@ -299,6 +299,13 @@ export async function createTransaction(
         splitOverride: splitOverride ?? undefined,
       },
     });
+
+    await replaceTransactionSplitShares(
+      db,
+      created.id,
+      householdId,
+      splitOverride,
+    );
 
     if (!owner.currencyLocked) {
       await db.user.update({
@@ -505,14 +512,14 @@ export async function updateTransaction(
       if (input.splitOverride === null) {
         data.splitOverride = null;
       } else {
-        try {
-          assertSharesSumToTotal(input.splitOverride);
-        } catch (e) {
-          throw new ServiceError(
-            "validation_error",
-            e instanceof Error ? e.message : "Invalid split override",
-          );
+        const householdForOverride =
+          data.householdId !== undefined
+            ? (data.householdId as string | null)
+            : existing.householdId;
+        if (!householdForOverride) {
+          throw new ServiceError("validation_error", "splitOverride requires a household");
         }
+        await assertSplitOverrideValid(householdForOverride, input.splitOverride, db);
         data.splitOverride = input.splitOverride;
       }
     }
@@ -533,11 +540,22 @@ export async function updateTransaction(
       }
     }
 
-    return db.transaction.update({
+    const updated = await db.transaction.update({
       where: { id: transactionId },
       data: data as Prisma.TransactionUncheckedUpdateInput,
       include: occurrenceInclude,
     });
+
+    if (input.splitOverride !== undefined || input.householdId !== undefined) {
+      await replaceTransactionSplitShares(
+        db,
+        updated.id,
+        updated.householdId,
+        updated.splitOverride as SplitShareInput[] | null,
+      );
+    }
+
+    return updated;
   });
 }
 
@@ -569,8 +587,10 @@ export async function deleteTransaction(actorUserId: string, transactionId: stri
 
     await db.transaction.update({
       where: { id: transactionId },
-      data: { updatedByUserId: actorUserId },
+      data: {
+        voidedAt: new Date(),
+        updatedByUserId: actorUserId,
+      },
     });
-    await db.transaction.delete({ where: { id: transactionId } });
   });
 }

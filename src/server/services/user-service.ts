@@ -28,3 +28,11 @@ export async function upsertUserOnLogin(input: UpsertUserInput): Promise<User> {
     },
   });
 }
+
+/** Look up an existing user by OIDC subject without creating/updating. */
+export async function findUserByOidcSubject(oidcSubject: string): Promise<User | null> {
+  if (!oidcSubject || oidcSubject.trim().length === 0) {
+    return null;
+  }
+  return prisma.user.findUnique({ where: { oidcSubject } });
+}

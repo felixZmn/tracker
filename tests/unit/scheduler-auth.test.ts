@@ -22,7 +22,7 @@ describe("scheduler-auth", () => {
     process.env.SCHEDULER_SECRET = "test-scheduler-secret-value";
     process.env.APP_BASE_URL = "https://tracker.example.com";
     process.env.AUTH_URL = "https://tracker.example.com";
-    process.env.NODE_ENV = "test";
+    Object.assign(process.env, { NODE_ENV: "test" });
   });
 
   afterEach(() => {
@@ -82,7 +82,7 @@ describe("scheduler-auth", () => {
   });
 
   it("returns 404 on public origin in production before bearer check", () => {
-    process.env.NODE_ENV = "production";
+    Object.assign(process.env, { NODE_ENV: "production" });
     const req = new Request("https://tracker.example.com/api/internal/recurring/run-all", {
       method: "POST",
       headers: {
@@ -100,7 +100,7 @@ describe("scheduler-auth", () => {
   });
 
   it("allows in-cluster host in production with valid bearer", () => {
-    process.env.NODE_ENV = "production";
+    Object.assign(process.env, { NODE_ENV: "production" });
     const req = new Request("http://tracker:3000/api/internal/recurring/run-all", {
       method: "POST",
       headers: {

@@ -33,6 +33,11 @@ describe("container entrypoint", () => {
     expect(entrypoint).toMatch(/AUTH_URL is unset/);
   });
 
+  it("rejects hostile Prisma schema identifiers", () => {
+    expect(entrypoint).toMatch(/must match \[A-Za-z0-9_\]\+/);
+    expect(entrypoint).toMatch(/\*\[!a-zA-Z0-9_\]\*/);
+  });
+
   it("pins sslmode=require for non-local hosts (CNPG hostssl)", () => {
     expect(entrypoint).toMatch(/append_query_param sslmode/);
     expect(entrypoint).toMatch(/DATABASE_SSLMODE/);

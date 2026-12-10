@@ -68,6 +68,14 @@ if [ -z "${PRISMA_SCHEMA:-}" ]; then
   PRISMA_SCHEMA="public"
 fi
 
+# Reject hostile schema identifiers before interpolating into SQL.
+case "${PRISMA_SCHEMA}" in
+  ''|*[!a-zA-Z0-9_]*)
+    echo "error: PRISMA_SCHEMA_NAME / role schema must match [A-Za-z0-9_]+" >&2
+    exit 1
+    ;;
+esac
+
 if [ "${NODE_ENV:-}" = "production" ]; then
   if [ -z "${AUTH_SECRET:-}" ] || [ "${AUTH_SECRET}" = "generate-a-long-random-secret" ] || [ "${AUTH_SECRET}" = "dev-only-change-me" ]; then
     echo "error: AUTH_SECRET is missing or a placeholder — OIDC login will fail. Set app.existingSecret (key auth-secret)." >&2
@@ -78,7 +86,8 @@ if [ "${NODE_ENV:-}" = "production" ]; then
     exit 1
   fi
   if [ -z "${AUTH_URL:-}" ]; then
-    echo "warning: AUTH_URL is unset; OIDC callbacks may use the in-cluster URL. Set app.appBaseUrl to the public origin." >&2
+    echo "error: AUTH_URL is unset. Set app.appBaseUrl to the public https origin." >&2
+    exit 1
   fi
 fi
 

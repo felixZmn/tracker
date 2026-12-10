@@ -17,13 +17,9 @@ type RecurringSettingsProps = {
   categories: ApiCategory[];
 };
 
-function attrLabel(user?: {
-  id: string;
-  name: string | null;
-  email: string | null;
-} | null) {
+function attrLabel(user?: { id: string; name: string | null } | null) {
   if (!user) return null;
-  return user.name || user.email || user.id.slice(0, 8);
+  return user.name || user.id.slice(0, 8);
 }
 
 function accountName(accounts: ApiAccount[], id: string) {

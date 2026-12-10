@@ -7,6 +7,7 @@ import {
 
 const secureEnv = {
   NODE_ENV: "production",
+  AUTH_URL: "https://tracker.example.com",
   AUTH_SECRET: "a-real-long-random-secret-value",
   AUTH_OIDC_ISSUER: "https://idp.example.com/realms/tracker",
   AUTH_OIDC_CLIENT_ID: "tracker",
