@@ -9,7 +9,7 @@ import { SplitOverrideEditor } from "@/src/components/SplitOverrideEditor";
 type InviteDetail = {
   id: string;
   householdId: string;
-  inviteeEmail: string;
+  inviteeEmail: string | null;
   status: string;
   expiresAt: string;
   household: { name: string; currency: string };

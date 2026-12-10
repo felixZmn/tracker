@@ -16,8 +16,8 @@ describe("auth hardening layout", () => {
     expect(page).not.toMatch(/from\s+["']next\/headers["']/);
   });
 
-  it("default-denies unauthenticated /api/v1 in middleware while leaving health/auth unmatched", () => {
-    const mw = source("middleware.ts");
+  it("default-denies unauthenticated /api/v1 in proxy while leaving health/auth unmatched", () => {
+    const mw = source("proxy.ts");
     expect(mw).toContain('"/api/v1/:path*"');
     expect(mw).toContain('pathname.startsWith("/api/v1")');
     expect(mw).toContain('code: "unauthorized"');

@@ -32,9 +32,9 @@ export type ApiTransaction = {
   householdId: string | null;
   voidedAt: string | null;
   fromRecurring: boolean;
-  owner?: { id: string; name: string | null; email: string | null };
-  recordedBy?: { id: string; name: string | null; email: string | null };
-  lastUpdatedBy?: { id: string; name: string | null; email: string | null };
+  owner?: { id: string; name: string | null };
+  recordedBy?: { id: string; name: string | null };
+  lastUpdatedBy?: { id: string; name: string | null };
 };
 
 export type ApiUser = {
@@ -62,9 +62,9 @@ export type ApiRecurringDefinition = {
   dayOfMonth: number;
   active: boolean;
   generationWarning: string | null;
-  owner?: { id: string; name: string | null; email: string | null };
-  recordedBy?: { id: string; name: string | null; email: string | null };
-  lastUpdatedBy?: { id: string; name: string | null; email: string | null };
+  owner?: { id: string; name: string | null };
+  recordedBy?: { id: string; name: string | null };
+  lastUpdatedBy?: { id: string; name: string | null };
 };
 
 export type ApiCashflow = {

@@ -32,6 +32,22 @@ concurrency:
 jobs:
   app:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: tracker
+          POSTGRES_PASSWORD: tracker
+          POSTGRES_DB: tracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tracker -d tracker"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tracker:tracker@localhost:5432/tracker?schema=public
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,7 +61,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
       - run: pnpm lint
+      - name: Dependency audit
+        run: pnpm audit --prod --audit-level=high
+        continue-on-error: true
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: pnpm exec prisma migrate deploy
       - run: pnpm test:unit
+      - name: Integration tests
+        run: pnpm exec vitest run tests/integration
       - name: Packaging / policy tests
         run: >
           pnpm exec vitest run
@@ -56,6 +82,7 @@ jobs:
           tests/chart/compute-next-version.test.ts
           tests/chart/chart-values-secrets.test.ts
           tests/chart/entrypoint.test.ts
+          tests/chart/security-hardening.test.ts
 
   # Multi-stage Docker build + smoke tests; never pushes
   image-check:
@@ -85,6 +112,14 @@ jobs:
         run: |
           chmod +x tests/chart/entrypoint-restart.sh
           ./tests/chart/entrypoint-restart.sh tracker:ci
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: tracker:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+        continue-on-error: true
 
   # Helm chart validation only (no Node/npm)
   helm:

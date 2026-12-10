@@ -199,7 +199,9 @@ describe.skipIf(!hasDb)("household proxy expenses", () => {
     expect((await getTransactionForActor(a.user.id, proxy.id)).id).toBe(proxy.id);
 
     await deleteTransaction(a.user.id, proxy.id);
-    expect(await prisma.transaction.findUnique({ where: { id: proxy.id } })).toBeNull();
+    const softDeleted = await prisma.transaction.findUnique({ where: { id: proxy.id } });
+    expect(softDeleted).not.toBeNull();
+    expect(softDeleted?.voidedAt).not.toBeNull();
   });
 
   it("settlement treats designated owner as payer not recorder", async () => {

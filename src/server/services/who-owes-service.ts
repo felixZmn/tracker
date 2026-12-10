@@ -11,6 +11,7 @@ import {
   computeSettlementObligations,
   type SettlementTxInput,
 } from "@/src/server/domain/settlement";
+import { assertReferencedUsersAreHouseholdMembers } from "@/src/server/services/split-override";
 
 export type WhoOwesWhomStatus = "live" | "active" | "stale";
 
@@ -73,6 +74,19 @@ export async function getWhoOwesWhom(
 
   const obligations = computeSettlementObligations(settlementInputs);
 
+  const referencedIds = new Set<string>();
+  for (const o of obligations) {
+    referencedIds.add(o.fromUserId);
+    referencedIds.add(o.toUserId);
+  }
+  for (const input of settlementInputs) {
+    referencedIds.add(input.payerUserId);
+    for (const share of input.shares) {
+      referencedIds.add(share.userId);
+    }
+  }
+  await assertReferencedUsersAreHouseholdMembers(householdId, referencedIds);
+
   const settlement = await prisma.settlement.findFirst({
     where: {
       householdId,
@@ -89,9 +103,14 @@ export async function getWhoOwesWhom(
     status = "stale";
   }
 
+  const members = await prisma.householdMembership.findMany({
+    where: { householdId },
+    select: { userId: true },
+  });
+  const allowed = new Set(members.map((m) => m.userId));
   const memberIds = [
     ...new Set(obligations.flatMap((o) => [o.fromUserId, o.toUserId])),
-  ];
+  ].filter((id) => allowed.has(id));
   const users = memberIds.length
     ? await prisma.user.findMany({
         where: { id: { in: memberIds } },

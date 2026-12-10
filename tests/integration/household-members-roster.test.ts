@@ -39,7 +39,7 @@ describe("household members roster", () => {
     }
     expect(roster.items.reduce((acc, m) => acc + m.shareBps, 0)).toBe(SHARE_BPS_TOTAL);
     expect(roster.pendingInvites.map((p) => p.inviteeEmail)).toEqual([c.user.email]);
-    expect(roster.items.some((m) => m.email === c.user.email)).toBe(false);
+    expect(roster.items.some((m) => m.userId === c.user.id)).toBe(false);
 
     await expect(listHouseholdRoster(d.user.id, hh.id)).rejects.toMatchObject({
       code: "forbidden",

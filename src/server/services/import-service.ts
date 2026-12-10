@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { Prisma } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
 import {
@@ -12,6 +14,10 @@ import { createCategory } from "@/src/server/services/category-service";
 import { getHouseholdForMember } from "@/src/server/services/household-service";
 import { createTransaction } from "@/src/server/services/transaction-service";
 import { createTransfer } from "@/src/server/services/transfer-service";
+
+function fileSha256(csvText: string): string {
+  return createHash("sha256").update(csvText, "utf8").digest("hex");
+}
 
 /** Documented upload limit (data-model.md): 2 MB / 5_000 rows (rows enforced in domain). */
 export const MAX_CSV_BYTES = 2 * 1024 * 1024;
@@ -112,6 +118,16 @@ export async function confirmCsvImport(
   const autoCreate = options.autoCreate !== false;
   assertCsvSize(Buffer.byteLength(csvText, "utf8"));
   const hh = await assertHouseholdOptional(userId, householdId);
+  const digest = fileSha256(csvText);
+  const existingBatch = await prisma.importBatch.findUnique({
+    where: { userId_fileSha256: { userId, fileSha256: digest } },
+  });
+  if (existingBatch) {
+    throw new ServiceError(
+      "conflict",
+      "This CSV was already imported; re-upload a changed file to import again",
+    );
+  }
 
   let plan;
   try {
@@ -353,6 +369,25 @@ export async function confirmCsvImport(
   }
 
   rowResults.sort((x, y) => x.lineNumber - y.lineNumber);
+
+  if (failedCount === 0) {
+    try {
+      await prisma.importBatch.create({
+        data: { userId, fileSha256: digest },
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        throw new ServiceError(
+          "conflict",
+          "This CSV was already imported; re-upload a changed file to import again",
+        );
+      }
+      throw err;
+    }
+  }
 
   return {
     delimiter: plan.delimiter,

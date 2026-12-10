@@ -81,6 +81,7 @@ model User {
   recurringDefinitions       RecurringDefinition[]   @relation("RecurringOwner")
   recurringDefinitionsCreated RecurringDefinition[]  @relation("RecurringCreatedBy")
   recurringDefinitionsUpdated RecurringDefinition[]  @relation("RecurringUpdatedBy")
+  importBatches              ImportBatch[]
 
   @@index([email])
 }
@@ -102,6 +103,7 @@ model Account {
   recurringDefinitions  RecurringDefinition[]
   recurringTransferDestinations RecurringDefinition[] @relation("RecurringTransferTo")
 
+  @@unique([id, userId])
   @@index([userId])
   @@index([userId, isDefault])
 }
@@ -120,6 +122,7 @@ model Category {
   transactions         Transaction[]
   recurringDefinitions RecurringDefinition[]
 
+  @@unique([id, userId])
   @@index([userId])
 }
 
@@ -149,13 +152,14 @@ model Transaction {
   user                 User                 @relation("TxOwner", fields: [userId], references: [id], onDelete: Cascade)
   createdBy            User                 @relation("TxCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   updatedBy            User                 @relation("TxUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
-  account              Account              @relation("TxAccount", fields: [accountId], references: [id], onDelete: Restrict)
-  transferToAccount    Account?             @relation("TxTransferTo", fields: [transferToAccountId], references: [id], onDelete: Restrict)
-  category             Category?            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  account              Account              @relation("TxAccount", fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+  transferToAccount    Account?             @relation("TxTransferTo", fields: [transferToAccountId, userId], references: [id, userId], onDelete: Restrict)
+  category             Category?            @relation(fields: [categoryId, userId], references: [id, userId], onDelete: Restrict)
   household            Household?           @relation(fields: [householdId], references: [id], onDelete: SetNull)
   settlement           Settlement?          @relation(fields: [settlementId], references: [id], onDelete: SetNull)
   settlementTransfer   SettlementTransfer?  @relation(fields: [settlementTransferId], references: [id], onDelete: SetNull)
   recurringOccurrence  RecurringOccurrence?
+  splitShares          TransactionSplitShare[]
 
   @@index([userId, effectiveAt])
   @@index([householdId, effectiveAt])
@@ -164,6 +168,19 @@ model Transaction {
   @@index([transferToAccountId])
   @@index([createdByUserId])
   @@index([updatedByUserId])
+}
+
+model TransactionSplitShare {
+  transactionId String
+  householdId   String
+  userId        String
+  shareBps      Int
+
+  transaction Transaction         @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  membership  HouseholdMembership @relation(fields: [householdId, userId], references: [householdId, userId], onDelete: Restrict)
+
+  @@id([transactionId, userId])
+  @@index([householdId, userId])
 }
 
 model Household {
@@ -194,6 +211,8 @@ model HouseholdMembership {
 
   household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactionSplitShares TransactionSplitShare[]
+  recurringSplitShares   RecurringDefinitionSplitShare[]
 
   @@unique([householdId, userId])
   @@index([userId, status])
@@ -204,7 +223,7 @@ model HouseholdInvite {
   householdId     String
   inviterUserId   String
   inviteeUserId   String?
-  inviteeEmail    String
+  inviteeEmail    String?
   tokenHash       String?              @unique
   expiresAt       DateTime?
   emailLastStatus EmailDeliveryStatus  @default(pending)
@@ -310,16 +329,30 @@ model RecurringDefinition {
   user              User                  @relation("RecurringOwner", fields: [userId], references: [id], onDelete: Cascade)
   createdBy         User                  @relation("RecurringCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
   updatedBy         User                  @relation("RecurringUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: Restrict)
-  account           Account               @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  transferToAccount Account?              @relation("RecurringTransferTo", fields: [transferToAccountId], references: [id], onDelete: Restrict)
-  category          Category?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  account           Account               @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+  transferToAccount Account?              @relation("RecurringTransferTo", fields: [transferToAccountId, userId], references: [id, userId], onDelete: Restrict)
+  category          Category?             @relation(fields: [categoryId, userId], references: [id, userId], onDelete: Restrict)
   household         Household?            @relation(fields: [householdId], references: [id], onDelete: SetNull)
   occurrences       RecurringOccurrence[]
+  splitShares       RecurringDefinitionSplitShare[]
 
   @@index([userId, active])
   @@index([householdId])
   @@index([createdByUserId])
   @@index([updatedByUserId])
+}
+
+model RecurringDefinitionSplitShare {
+  definitionId String
+  householdId  String
+  userId       String
+  shareBps     Int
+
+  definition RecurringDefinition  @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  membership HouseholdMembership  @relation(fields: [householdId, userId], references: [householdId, userId], onDelete: Restrict)
+
+  @@id([definitionId, userId])
+  @@index([householdId, userId])
 }
 
 model RecurringOccurrence {
@@ -334,4 +367,16 @@ model RecurringOccurrence {
 
   @@unique([definitionId, yearMonth])
   @@index([yearMonth])
+}
+
+model ImportBatch {
+  id         String   @id @default(cuid())
+  userId     String
+  fileSha256 String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fileSha256])
+  @@index([userId])
 }

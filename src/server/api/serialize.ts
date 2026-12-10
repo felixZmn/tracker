@@ -50,7 +50,6 @@ export function serializeTransaction(
       ? {
           id: u.id,
           name: u.displayName ?? null,
-          email: u.email ?? null,
         }
       : undefined;
 
@@ -92,7 +91,6 @@ export function serializeRecurring(
       ? {
           id: user.id,
           name: user.displayName ?? null,
-          email: user.email ?? null,
         }
       : undefined;
 

@@ -1,13 +1,18 @@
 import { Prisma, type RecurringDefinition, type PrismaClient } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
+import { logError } from "@/src/server/api/log";
 import { ServiceError } from "@/src/server/api/service-error";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import {
-  assertShareBpsTotal,
   getHouseholdForMember,
   type ShareBpsInput,
 } from "@/src/server/services/household-service";
 import { assertActiveCoMembers } from "@/src/server/services/household-proxy-authz";
+import {
+  assertSplitOverrideValid,
+  replaceRecurringSplitShares,
+  replaceTransactionSplitShares,
+} from "@/src/server/services/split-override";
 import { MoneyMinorSchema, DayOfMonthSchema } from "@/src/lib/schemas";
 import { assertPositiveMinor } from "@/src/server/domain/money";
 import {
@@ -142,7 +147,7 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
     if (!input.householdId) {
       throw new ServiceError("validation_error", "splitOverride requires a household");
     }
-    assertShareBpsTotal(input.splitOverride);
+    await assertSplitOverrideValid(input.householdId, input.splitOverride);
   }
 
   if (isProxy) {
@@ -272,7 +277,7 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
       );
     }
 
-    return db.recurringDefinition.create({
+    const created = await db.recurringDefinition.create({
       data: {
         userId: ownerUserId,
         createdByUserId: actorUserId,
@@ -290,6 +295,13 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
         splitOverride: input.splitOverride ?? undefined,
       },
     });
+    await replaceRecurringSplitShares(
+      db,
+      created.id,
+      householdId,
+      input.splitOverride ?? null,
+    );
+    return created;
   });
 }
 
@@ -469,7 +481,7 @@ export async function patchRecurringDefinition(
         if (!householdId) {
           throw new ServiceError("validation_error", "splitOverride requires a household");
         }
-        assertShareBpsTotal(input.splitOverride);
+        await assertSplitOverrideValid(householdId, input.splitOverride, db);
         data.splitOverride = input.splitOverride;
       } else {
         data.splitOverride = Prisma.DbNull as unknown as null;
@@ -477,10 +489,19 @@ export async function patchRecurringDefinition(
     }
 
     // Past occurrences / generated transactions are intentionally left unchanged (FR-007).
-    return db.recurringDefinition.update({
+    const updated = await db.recurringDefinition.update({
       where: { id: definitionId },
       data: data as Prisma.RecurringDefinitionUncheckedUpdateInput,
     });
+    if (input.splitOverride !== undefined || input.householdId !== undefined) {
+      await replaceRecurringSplitShares(
+        db,
+        updated.id,
+        updated.householdId,
+        updated.splitOverride as ShareBpsInput[] | null,
+      );
+    }
+    return updated;
   });
 }
 
@@ -709,6 +730,14 @@ export async function processDueMonthsForDefinition(
               };
 
         const txRow = await tx.transaction.create({ data: txData });
+        if (definition.householdId && definition.splitOverride) {
+          await replaceTransactionSplitShares(
+            tx,
+            txRow.id,
+            definition.householdId,
+            definition.splitOverride as ShareBpsInput[],
+          );
+        }
 
         await tx.recurringOccurrence.create({
           data: {
@@ -753,7 +782,14 @@ export async function processDueMonthsForDefinition(
   return { createdCount, skippedCount, warningSet };
 }
 
-export async function runAllDueRecurring(now = new Date()): Promise<RecurringRunCounts> {
+export type RecurringRunCountsWithFailures = RecurringRunCounts & {
+  failedCount: number;
+  failedDefinitionIds: string[];
+};
+
+export async function runAllDueRecurring(
+  now = new Date(),
+): Promise<RecurringRunCountsWithFailures> {
   const definitions = await prisma.recurringDefinition.findMany({
     where: {
       active: true,
@@ -764,15 +800,26 @@ export async function runAllDueRecurring(now = new Date()): Promise<RecurringRun
   let createdCount = 0;
   let skippedCount = 0;
   let warningCount = 0;
+  let failedCount = 0;
+  const failedDefinitionIds: string[] = [];
 
   for (const definition of definitions) {
-    const result = await processDueMonthsForDefinition(definition, now, prisma);
-    createdCount += result.createdCount;
-    skippedCount += result.skippedCount;
-    if (result.warningSet) {
-      warningCount += 1;
+    try {
+      const result = await processDueMonthsForDefinition(definition, now, prisma);
+      createdCount += result.createdCount;
+      skippedCount += result.skippedCount;
+      if (result.warningSet) {
+        warningCount += 1;
+      }
+    } catch (err) {
+      failedCount += 1;
+      failedDefinitionIds.push(definition.id);
+      logError("recurring definition failed", {
+        definitionId: definition.id,
+        err,
+      });
     }
   }
 
-  return { createdCount, skippedCount, warningCount };
+  return { createdCount, skippedCount, warningCount, failedCount, failedDefinitionIds };
 }

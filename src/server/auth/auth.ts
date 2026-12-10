@@ -1,7 +1,10 @@
 import NextAuth from "next-auth";
 import { authConfig } from "@/src/server/auth/auth.config";
 import { resolveAuthEnv } from "@/src/server/auth/env";
-import { upsertUserOnLogin } from "@/src/server/services/user-service";
+import {
+  findUserByOidcSubject,
+  upsertUserOnLogin,
+} from "@/src/server/services/user-service";
 
 /**
  * Auth.js (NextAuth v5) — OIDC-only. No credentials / password provider.
@@ -18,7 +21,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     async jwt({ token, account, profile }) {
-      if (account?.provider === "oidc" && profile?.sub) {
+      const isFreshSignIn = account?.provider === "oidc" && Boolean(profile?.sub);
+
+      if (isFreshSignIn && profile?.sub) {
         // Prefer live env so issuer matches the running pod (not a build-time placeholder).
         const issuer =
           process.env.AUTH_OIDC_ISSUER?.trim() || authEnv.oidcIssuer;
@@ -39,12 +44,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
       }
 
-      // Re-link on every JWT refresh so a wiped/fresh DB does not leave a
-      // zombie cookie session (session.user present, no User row → redirect loop).
       const oidcSubject =
         typeof token.oidcSubject === "string" ? token.oidcSubject : "";
-      if (oidcSubject) {
-        try {
+      if (!oidcSubject) {
+        return token;
+      }
+
+      try {
+        if (isFreshSignIn) {
           const user = await upsertUserOnLogin({
             oidcSubject,
             email: typeof token.email === "string" ? token.email : null,
@@ -52,27 +59,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           });
           token.userId = user.id;
           delete token.error;
-        } catch (err) {
-          const cause =
-            err &&
-            typeof err === "object" &&
-            "meta" in err &&
-            (err as { meta?: { driverAdapterError?: { cause?: unknown } } }).meta
-              ?.driverAdapterError?.cause;
-          console.error("Failed to upsert user on login", err);
-          if (cause) {
-            console.error("Prisma driver adapter cause", cause);
+        } else {
+          // Refresh: never auto-recreate a missing/deleted user from a JWT.
+          const user = await findUserByOidcSubject(oidcSubject);
+          if (!user) {
+            delete token.userId;
+            token.error = "UserMissing";
+          } else {
+            token.userId = user.id;
+            delete token.error;
           }
-          delete token.userId;
-          token.error = "UpsertUser";
         }
+      } catch (err) {
+        const cause =
+          err &&
+          typeof err === "object" &&
+          "meta" in err &&
+          (err as { meta?: { driverAdapterError?: { cause?: unknown } } }).meta
+            ?.driverAdapterError?.cause;
+        console.error("Failed to link user on login/refresh", err);
+        if (cause) {
+          console.error("Prisma driver adapter cause", cause);
+        }
+        delete token.userId;
+        token.error = isFreshSignIn ? "UpsertUser" : "UserMissing";
       }
 
       return token;
     },
     async session({ session, token }) {
-      if (token.error === "UpsertUser") {
-        return { ...session, user: undefined, error: "UpsertUser" };
+      if (token.error === "UpsertUser" || token.error === "UserMissing") {
+        return { ...session, user: undefined, error: token.error };
       }
 
       // Only treat the session as signed-in when a DB user was linked.

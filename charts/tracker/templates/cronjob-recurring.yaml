@@ -14,6 +14,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: {{ .Values.recurringScheduler.backoffLimit }}
+      activeDeadlineSeconds: {{ .Values.recurringScheduler.activeDeadlineSeconds | default 900 }}
       template:
         metadata:
           labels:

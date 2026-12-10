@@ -1,4 +1,4 @@
-import type { Prisma } from "@/src/generated/prisma/client";
+import { Prisma } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { ServiceError } from "@/src/server/api/service-error";
 import {
@@ -13,8 +13,11 @@ import {
 import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import type { ShareInput } from "@/src/server/domain/split";
+import { assertReferencedUsersAreHouseholdMembers } from "@/src/server/services/split-override";
 
-async function resolveSettlementAccount(tx: Prisma.TransactionClient, userId: string) {
+type TxClient = Prisma.TransactionClient;
+
+async function resolveSettlementAccount(tx: TxClient, userId: string) {
   const preferred = await tx.account.findFirst({
     where: { userId, archivedAt: null, isDefault: true },
     orderBy: { createdAt: "asc" },
@@ -27,7 +30,7 @@ async function resolveSettlementAccount(tx: Prisma.TransactionClient, userId: st
   if (!oldest) {
     throw new ServiceError(
       "validation_error",
-      `User ${userId} has no usable account for settlement`,
+      "A household member has no usable account for settlement",
     );
   }
   return oldest;
@@ -59,7 +62,8 @@ function parseOverride(raw: unknown): ShareInput[] | null {
  * Post settlements for a household calendar month.
  *
  * Permission model is flat by design: any active household member may settle
- * a month. There is no owner/admin role gate.
+ * a month. There is no owner/admin role gate. Re-settle after stale is allowed;
+ * concurrent settle is serialized via advisory lock + partial unique index.
  */
 export async function settleHouseholdMonth(
   actorUserId: string,
@@ -69,163 +73,201 @@ export async function settleHouseholdMonth(
   const yearMonth = YearMonthSchema.parse(yearMonthRaw);
   const household = await getHouseholdForMember(actorUserId, householdId);
   const { start, end } = utcMonthRange(yearMonth);
+  const lockKey = `settle:${householdId}:${yearMonth}`;
 
-  const householdTxs = await prisma.transaction.findMany({
-    where: {
-      householdId,
-      voidedAt: null,
-      type: { in: ["income", "expense"] },
-      effectiveAt: { gte: start, lt: end },
-    },
-  });
+  let result: {
+    id: string;
+    householdId: string;
+    yearMonth: string;
+    status: string;
+    transfers: {
+      id: string;
+      fromUserId: string;
+      toUserId: string;
+      amountMinor: string;
+      currency: string;
+    }[];
+  };
 
-  if (householdTxs.length === 0) {
-    throw new ServiceError("validation_error", "Nothing to settle for this month");
-  }
+  try {
+    result = await prisma.$transaction(
+      async (txClient) => {
+        await txClient.$executeRaw`
+          SELECT pg_advisory_xact_lock(abs(hashtext(${lockKey})))
+        `;
 
-  const settlementInputs: SettlementTxInput[] = [];
-  for (const tx of householdTxs) {
-    const override = parseOverride(tx.splitOverride);
-    const shares = override ?? (await getEffectiveShares(householdId, tx.effectiveAt));
-    settlementInputs.push({
-      type: tx.type as "income" | "expense",
-      payerUserId: tx.userId,
-      amountMinor: tx.amountMinor,
-      shares,
-    });
-  }
+        const householdTxs = await txClient.transaction.findMany({
+          where: {
+            householdId,
+            voidedAt: null,
+            type: { in: ["income", "expense"] },
+            effectiveAt: { gte: start, lt: end },
+          },
+        });
 
-  const obligations = computeSettlementObligations(settlementInputs);
-  const affectedUserIds = new Set<string>();
-  for (const o of obligations) {
-    affectedUserIds.add(o.fromUserId);
-    affectedUserIds.add(o.toUserId);
-  }
-  for (const tx of householdTxs) {
-    affectedUserIds.add(tx.userId);
-  }
+        if (householdTxs.length === 0) {
+          throw new ServiceError("validation_error", "Nothing to settle for this month");
+        }
 
-  const result = await prisma.$transaction(async (txClient) => {
-    for (const userId of affectedUserIds) {
-      await resolveSettlementAccount(txClient, userId);
-    }
+        const settlementInputs: SettlementTxInput[] = [];
+        for (const tx of householdTxs) {
+          const override = parseOverride(tx.splitOverride);
+          const shares =
+            override ?? (await getEffectiveShares(householdId, tx.effectiveAt, txClient));
+          settlementInputs.push({
+            type: tx.type as "income" | "expense",
+            payerUserId: tx.userId,
+            amountMinor: tx.amountMinor,
+            shares,
+          });
+        }
 
-    const prior = await txClient.settlement.findMany({
-      where: {
-        householdId,
-        yearMonth,
-        status: { in: ["active", "stale"] },
-      },
-      include: { transfers: true },
-    });
+        const obligations = computeSettlementObligations(settlementInputs);
+        const affectedUserIds = new Set<string>();
+        for (const o of obligations) {
+          affectedUserIds.add(o.fromUserId);
+          affectedUserIds.add(o.toUserId);
+        }
+        for (const tx of householdTxs) {
+          affectedUserIds.add(tx.userId);
+        }
+        for (const input of settlementInputs) {
+          for (const share of input.shares) {
+            affectedUserIds.add(share.userId);
+          }
+        }
+        await assertReferencedUsersAreHouseholdMembers(householdId, affectedUserIds, txClient);
 
-    for (const prev of prior) {
-      await txClient.transaction.updateMany({
-        where: { settlementId: prev.id, voidedAt: null },
-        data: { voidedAt: new Date(), updatedByUserId: actorUserId },
-      });
-      await txClient.settlement.update({
-        where: { id: prev.id },
-        data: { status: "voided" },
-      });
-    }
+        for (const userId of affectedUserIds) {
+          await resolveSettlementAccount(txClient, userId);
+        }
 
-    const settlement = await txClient.settlement.create({
-      data: {
-        householdId,
-        yearMonth,
-        status: "active",
-        createdByUserId: actorUserId,
-      },
-    });
+        const prior = await txClient.settlement.findMany({
+          where: {
+            householdId,
+            yearMonth,
+            status: { in: ["active", "stale"] },
+          },
+          include: { transfers: true },
+        });
 
-    // Ensure a settlement category exists per user (kind expense used for outflow labeling)
-    const transferRows = [];
-    for (const o of obligations) {
-      const transfer = await txClient.settlementTransfer.create({
-        data: {
-          settlementId: settlement.id,
-          fromUserId: o.fromUserId,
-          toUserId: o.toUserId,
-          amountMinor: o.amountMinor,
-          currency: household.currency,
-        },
-      });
-      transferRows.push(transfer);
+        for (const prev of prior) {
+          await txClient.transaction.updateMany({
+            where: { settlementId: prev.id, voidedAt: null },
+            data: { voidedAt: new Date(), updatedByUserId: actorUserId },
+          });
+          await txClient.settlement.update({
+            where: { id: prev.id },
+            data: { status: "voided" },
+          });
+        }
 
-      const fromAccount = await resolveSettlementAccount(txClient, o.fromUserId);
-      const toAccount = await resolveSettlementAccount(txClient, o.toUserId);
+        const settlement = await txClient.settlement.create({
+          data: {
+            householdId,
+            yearMonth,
+            status: "active",
+            createdByUserId: actorUserId,
+          },
+        });
 
-      const fromCat = await ensureSettlementCategory(txClient, o.fromUserId, "expense");
-      const toCat = await ensureSettlementCategory(txClient, o.toUserId, "income");
+        const transferRows = [];
+        for (const o of obligations) {
+          const transfer = await txClient.settlementTransfer.create({
+            data: {
+              settlementId: settlement.id,
+              fromUserId: o.fromUserId,
+              toUserId: o.toUserId,
+              amountMinor: o.amountMinor,
+              currency: household.currency,
+            },
+          });
+          transferRows.push(transfer);
 
-      const title = `Household settlement ${yearMonth}`;
-      const effectiveAt = new Date(
-        Date.UTC(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 28, 12, 0, 0),
-      );
+          const fromAccount = await resolveSettlementAccount(txClient, o.fromUserId);
+          const toAccount = await resolveSettlementAccount(txClient, o.toUserId);
 
-      await txClient.transaction.create({
-        data: {
-          userId: o.fromUserId,
-          createdByUserId: actorUserId,
-          updatedByUserId: actorUserId,
-          createdViaProxy: actorUserId !== o.fromUserId,
-          accountId: fromAccount.id,
-          categoryId: fromCat.id,
-          type: "settlement",
-          title,
-          description: `Pay ${o.toUserId}`,
-          amountMinor: o.amountMinor,
-          currency: household.currency,
-          effectiveAt,
+          const fromCat = await ensureSettlementCategory(txClient, o.fromUserId, "expense");
+          const toCat = await ensureSettlementCategory(txClient, o.toUserId, "income");
+
+          const title = `Household settlement ${yearMonth}`;
+          const effectiveAt = new Date(
+            Date.UTC(Number(yearMonth.slice(0, 4)), Number(yearMonth.slice(5, 7)) - 1, 28, 12, 0, 0),
+          );
+
+          await txClient.transaction.create({
+            data: {
+              userId: o.fromUserId,
+              createdByUserId: actorUserId,
+              updatedByUserId: actorUserId,
+              createdViaProxy: actorUserId !== o.fromUserId,
+              accountId: fromAccount.id,
+              categoryId: fromCat.id,
+              type: "settlement",
+              title,
+              description: "Settlement payment",
+              amountMinor: o.amountMinor,
+              currency: household.currency,
+              effectiveAt,
+              householdId,
+              settlementId: settlement.id,
+              settlementTransferId: transfer.id,
+            },
+          });
+
+          await txClient.transaction.create({
+            data: {
+              userId: o.toUserId,
+              createdByUserId: actorUserId,
+              updatedByUserId: actorUserId,
+              createdViaProxy: actorUserId !== o.toUserId,
+              accountId: toAccount.id,
+              categoryId: toCat.id,
+              type: "settlement",
+              title,
+              description: "Settlement receipt",
+              amountMinor: o.amountMinor,
+              currency: household.currency,
+              effectiveAt,
+              householdId,
+              settlementId: settlement.id,
+              settlementTransferId: transfer.id,
+            },
+          });
+        }
+
+        if (prior[0]) {
+          await txClient.settlement.update({
+            where: { id: prior[0].id },
+            data: { supersededBySettlementId: settlement.id },
+          });
+        }
+
+        return {
+          id: settlement.id,
           householdId,
-          settlementId: settlement.id,
-          settlementTransferId: transfer.id,
-        },
-      });
-
-      await txClient.transaction.create({
-        data: {
-          userId: o.toUserId,
-          createdByUserId: actorUserId,
-          updatedByUserId: actorUserId,
-          createdViaProxy: actorUserId !== o.toUserId,
-          accountId: toAccount.id,
-          categoryId: toCat.id,
-          type: "settlement",
-          title,
-          description: `Receive from ${o.fromUserId}`,
-          amountMinor: o.amountMinor,
-          currency: household.currency,
-          effectiveAt,
-          householdId,
-          settlementId: settlement.id,
-          settlementTransferId: transfer.id,
-        },
-      });
+          yearMonth,
+          status: settlement.status,
+          transfers: transferRows.map((t) => ({
+            id: t.id,
+            fromUserId: t.fromUserId,
+            toUserId: t.toUserId,
+            amountMinor: moneyToString(t.amountMinor),
+            currency: t.currency,
+          })),
+        };
+      },
+      { isolationLevel: "Serializable", maxWait: 10_000, timeout: 30_000 },
+    );
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      (err.code === "P2002" || err.code === "P2034")
+    ) {
+      throw new ServiceError("conflict", "Settlement already in progress");
     }
-
-    if (prior[0]) {
-      await txClient.settlement.update({
-        where: { id: prior[0].id },
-        data: { supersededBySettlementId: settlement.id },
-      });
-    }
-
-    return {
-      id: settlement.id,
-      householdId,
-      yearMonth,
-      status: settlement.status,
-      transfers: transferRows.map((t) => ({
-        id: t.id,
-        fromUserId: t.fromUserId,
-        toUserId: t.toUserId,
-        amountMinor: moneyToString(t.amountMinor),
-        currency: t.currency,
-      })),
-    };
-  });
+    throw err;
+  }
 
   return {
     ...result,
@@ -236,7 +278,7 @@ export async function settleHouseholdMonth(
 }
 
 async function ensureSettlementCategory(
-  tx: Prisma.TransactionClient,
+  tx: TxClient,
   userId: string,
   kind: "income" | "expense",
 ) {
@@ -286,7 +328,7 @@ export async function getSettlement(userId: string, householdId: string, yearMon
 }
 
 export async function markSettlementsStaleForHouseholdMonth(
-  tx: Prisma.TransactionClient,
+  tx: TxClient,
   householdId: string,
   effectiveAt: Date,
 ) {

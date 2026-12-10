@@ -52,9 +52,18 @@ export function jsonError(
   init?: ResponseInit,
 ): NextResponse<ApiErrorBody> {
   const status = STATUS_BY_CODE[code];
-  const safeMessage = message && message.length > 0 && message.length < 200
-    ? message
-    : SAFE_MESSAGES[code];
+  // 500s always use the allow-listed message; other codes may pass a short
+  // service message when it does not look like a stack/secret dump.
+  const safeMessage =
+    code === "internal_error"
+      ? SAFE_MESSAGES.internal_error
+      : message &&
+          message.length > 0 &&
+          message.length < 200 &&
+          !message.includes("\n") &&
+          !/at\s+\S+\s+\(/.test(message)
+        ? message
+        : SAFE_MESSAGES[code];
 
   // Never include stack, env, tokens, or raw DB errors in the payload.
   return NextResponse.json(

@@ -19,7 +19,12 @@ type RosterMember = {
   label: string;
   shareBps: number;
 };
-type PendingInvite = { id: string; inviteeEmail: string; expiresAt: string | null };
+type PendingInvite = {
+  id: string;
+  inviteeEmail: string | null;
+  inviteeLabel?: string | null;
+  expiresAt: string | null;
+};
 type Roster = { items: RosterMember[]; pendingInvites: PendingInvite[] };
 type ConfirmExit = {
   householdId: string;
@@ -93,6 +98,7 @@ export function HouseholdPanel({
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("EUR");
   const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteUserId, setInviteUserId] = useState("");
   const [roster, setRoster] = useState<Roster | null>(null);
   const [draft, setDraft] = useState<Share[]>([]);
   const [versions, setVersions] = useState<SplitVersion[]>([]);
@@ -165,16 +171,23 @@ export function HouseholdPanel({
   async function invite() {
     if (!householdId) return;
     setError(null);
+    const byUserId = inviteUserId.trim();
+    const byEmail = inviteEmail.trim();
+    if (Boolean(byUserId) === Boolean(byEmail)) {
+      setError("Provide either an email or a user id, not both.");
+      return;
+    }
     const res = await fetch(`/api/v1/households/${householdId}/invites`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail }),
+      body: JSON.stringify(byUserId ? { inviteeUserId: byUserId } : { email: byEmail }),
     });
     if (!res.ok) {
       setError(apiError(await res.json().catch(() => null), "Invite failed"));
       return;
     }
     setInviteEmail("");
+    setInviteUserId("");
     if (meId) await loadHousehold(householdId, meId);
   }
 
@@ -335,29 +348,49 @@ export function HouseholdPanel({
                 ))}
                 {roster.pendingInvites.map((p) => (
                   <li key={p.id} className="py-3 text-sm text-muted">
-                    {p.inviteeEmail} · pending
+                    {p.inviteeLabel ?? p.inviteeEmail ?? "Invited member"} · pending
                   </li>
                 ))}
               </ul>
             ) : null}
-            <div className="mt-3 flex flex-wrap items-end gap-3">
+            <div className="mt-3 flex flex-col gap-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="block grow">
+                  <span className="text-xs font-medium text-muted">Invite by email</span>
+                  <input
+                    className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+                    placeholder="name@example.com"
+                    value={inviteEmail}
+                    onChange={(e) => {
+                      setInviteEmail(e.target.value);
+                      if (e.target.value) setInviteUserId("");
+                    }}
+                    aria-label={`Invite email for ${household.name}`}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white"
+                  onClick={() => void invite()}
+                >
+                  Invite
+                </button>
+              </div>
               <label className="block grow">
-                <span className="text-xs font-medium text-muted">Invite by email</span>
+                <span className="text-xs font-medium text-muted">
+                  Or invite by user id (for accounts without email)
+                </span>
                 <input
                   className="mt-1 w-full rounded-soft border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
-                  placeholder="name@example.com"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  aria-label={`Invite email for ${household.name}`}
+                  placeholder="user id"
+                  value={inviteUserId}
+                  onChange={(e) => {
+                    setInviteUserId(e.target.value);
+                    if (e.target.value) setInviteEmail("");
+                  }}
+                  aria-label={`Invite user id for ${household.name}`}
                 />
               </label>
-              <button
-                type="button"
-                className="rounded-soft bg-accent px-4 py-2 text-sm font-medium text-white"
-                onClick={() => void invite()}
-              >
-                Invite
-              </button>
             </div>
           </section>
 

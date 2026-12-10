@@ -68,6 +68,9 @@ export function resolveAuthEnv(
     if (isInsecureSecret(oidcClientSecret)) {
       problems.push("AUTH_OIDC_CLIENT_SECRET is missing or a known placeholder");
     }
+    if (!env.AUTH_URL?.trim()) {
+      problems.push("AUTH_URL is missing (set to the public https origin)");
+    }
     if (problems.length > 0) {
       throw new Error(
         `Insecure auth configuration in production: ${problems.join("; ")}. ` +

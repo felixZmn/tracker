@@ -29,7 +29,7 @@ function git(cwd: string, args: string[]) {
       GIT_AUTHOR_EMAIL: "test@example.com",
       GIT_COMMITTER_NAME: "test",
       GIT_COMMITTER_EMAIL: "test@example.com",
-    },
+    } as unknown as NodeJS.ProcessEnv,
   });
   if (result.status !== 0) {
     throw new Error(
@@ -63,7 +63,7 @@ function commitFile(
 
 function run(
   dir: string,
-  env: NodeJS.ProcessEnv = {},
+  env: Record<string, string> = {},
 ): { status: number | null; stdout: string; stderr: string } {
   const result = spawnSync("bash", [script], {
     encoding: "utf8",
@@ -73,7 +73,7 @@ function run(
       HOME: process.env.HOME,
       TRACKER_ROOT: dir,
       ...env,
-    },
+    } as unknown as NodeJS.ProcessEnv,
   });
   return {
     status: result.status,

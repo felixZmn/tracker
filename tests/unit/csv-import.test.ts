@@ -130,4 +130,21 @@ Pair,,"  10,00 € ",Y,05.01.2026,Felix,B,TRUE
       plan.actions.every((a) => a.kind !== "create_transaction"),
     ).toBe(true);
   });
+
+  it("fails ambiguous multi-candidate transfer groups instead of guessing", () => {
+    const csv = `Titel,Beschreibung,Betrag,Kategorie,Datum,Wer,Account,Geteilt
+Move,,"- 50,00 € ",Transfer,03.01.2026,Felix,Giro,FALSE
+Move,,"  50,00 € ",Sparen,03.01.2026,Felix,Fonds,FALSE
+Move,,"  50,00 € ",Sparen,03.01.2026,Felix,Depot,FALSE
+`;
+    const plan = buildImportPlan(csv, { identity: "Felix" });
+    expect(plan.actions.filter((a) => a.kind === "create_transfer")).toHaveLength(
+      0,
+    );
+    expect(
+      plan.actions.filter(
+        (a) => a.kind === "fail" && /Ambiguous transfer/i.test(a.message),
+      ).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
 });

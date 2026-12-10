@@ -7,7 +7,7 @@ declare module "next-auth" {
   }
 
   interface Session {
-    error?: "UpsertUser";
+    error?: "UpsertUser" | "UserMissing";
     user?: {
       id?: string;
       oidcSubject?: string;
@@ -22,6 +22,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     oidcSubject?: string;
     userId?: string;
-    error?: "UpsertUser";
+    error?: "UpsertUser" | "UserMissing";
   }
 }

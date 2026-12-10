@@ -4,6 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, type ApiAccount } from "@/src/lib/api-client";
 import { formatMoneyDisplay } from "@/src/lib/format-money";
+import {
+  majorToMinorString,
+  minorToMajorString,
+} from "@/src/lib/currency-digits";
 
 type AccountSettingsProps = {
   initialAccounts: ApiAccount[];
@@ -11,32 +15,16 @@ type AccountSettingsProps = {
   currencyLocked: boolean;
 };
 
-function minorToMajorInput(amountMinor: string | undefined): string {
-  if (!amountMinor) return "0.00";
+function minorToMajorInput(amountMinor: string | undefined, currency: string): string {
+  if (!amountMinor) return minorToMajorString("0", currency);
   try {
-    const minor = BigInt(amountMinor);
-    const negative = minor < 0n;
-    const abs = negative ? -minor : minor;
-    const whole = abs / 100n;
-    const frac = (abs % 100n).toString().padStart(2, "0");
-    return `${negative ? "-" : ""}${whole}.${frac}`;
+    return minorToMajorString(amountMinor.replace(/^-/, ""), currency).replace(
+      /^/,
+      amountMinor.startsWith("-") ? "-" : "",
+    );
   } catch {
-    return "0.00";
+    return minorToMajorString("0", currency);
   }
-}
-
-function majorToMinorString(major: string): string {
-  const trimmed = major.trim();
-  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
-    throw new Error("Enter a valid amount");
-  }
-  const negative = trimmed.startsWith("-");
-  const unsigned = negative ? trimmed.slice(1) : trimmed;
-  const [whole, frac = ""] = unsigned.split(".");
-  if (frac.length > 2) throw new Error("Too many decimal places");
-  const padded = frac.padEnd(2, "0");
-  const combined = `${whole}${padded}`.replace(/^0+(?=\d)/, "") || "0";
-  return negative ? `-${combined}` : combined;
 }
 
 type AccountRowProps = {
@@ -49,7 +37,7 @@ type AccountRowProps = {
 function AccountRow({ account, pending, onUpdated, onSetDefault }: AccountRowProps) {
   const [editing, setEditing] = useState(false);
   const [openingMajor, setOpeningMajor] = useState(
-    minorToMajorInput(account.openingBalanceMinor),
+    minorToMajorInput(account.openingBalanceMinor, account.currency),
   );
   const [rowError, setRowError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -62,7 +50,10 @@ function AccountRow({ account, pending, onUpdated, onSetDefault }: AccountRowPro
         await apiFetch(`/api/v1/accounts/${account.id}`, {
           method: "PATCH",
           body: JSON.stringify({
-            openingBalanceMinor: majorToMinorString(openingMajor),
+            openingBalanceMinor: majorToMinorString(openingMajor, account.currency, {
+              allowZero: true,
+              allowNegative: true,
+            }),
           }),
         });
         setEditing(false);

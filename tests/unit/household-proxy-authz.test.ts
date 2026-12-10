@@ -24,14 +24,37 @@ describe("household-proxy-authz", () => {
     vi.clearAllMocks();
   });
 
-  it("allows owner always", async () => {
+  it("allows owner of untagged personal row without membership check", async () => {
     const ok = await canSharedListMutateTransaction("u1", {
       userId: "u1",
       householdId: null,
       createdViaProxy: false,
+      type: "expense",
     });
     expect(ok).toBe(true);
     expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it("allows owner of household-tagged row only when still active member", async () => {
+    findFirst.mockResolvedValueOnce({ id: "m" });
+    const ok = await canSharedListMutateTransaction("u1", {
+      userId: "u1",
+      householdId: "hh1",
+      createdViaProxy: false,
+      type: "expense",
+    });
+    expect(ok).toBe(true);
+  });
+
+  it("denies former owner of household-tagged row", async () => {
+    findFirst.mockResolvedValueOnce(null);
+    const ok = await canSharedListMutateTransaction("u1", {
+      userId: "u1",
+      householdId: "hh1",
+      createdViaProxy: false,
+      type: "expense",
+    });
+    expect(ok).toBe(false);
   });
 
   it("allows co-member on household-tagged expense", async () => {
@@ -42,8 +65,20 @@ describe("household-proxy-authz", () => {
       userId: "owner",
       householdId: "hh1",
       createdViaProxy: false,
+      type: "expense",
     });
     expect(ok).toBe(true);
+  });
+
+  it("denies co-member on household-tagged income", async () => {
+    const ok = await canSharedListMutateTransaction("actor", {
+      userId: "owner",
+      householdId: "hh1",
+      createdViaProxy: false,
+      type: "income",
+    });
+    expect(ok).toBe(false);
+    expect(findFirst).not.toHaveBeenCalled();
   });
 
   it("denies self-entered personal untagged for co-member", async () => {
@@ -53,6 +88,7 @@ describe("household-proxy-authz", () => {
       userId: "owner",
       householdId: null,
       createdViaProxy: false,
+      type: "expense",
     });
     expect(ok).toBe(false);
   });
@@ -64,6 +100,7 @@ describe("household-proxy-authz", () => {
       userId: "owner",
       householdId: null,
       createdViaProxy: true,
+      type: "expense",
     });
     expect(ok).toBe(true);
   });
@@ -75,6 +112,7 @@ describe("household-proxy-authz", () => {
       userId: "owner",
       householdId: null,
       createdViaProxy: true,
+      type: "expense",
     });
     expect(ok).toBe(false);
   });
@@ -87,6 +125,7 @@ describe("household-proxy-authz", () => {
       userId: "owner",
       householdId: "hh-tagged",
       createdViaProxy: true,
+      type: "expense",
     });
     expect(ok).toBe(false);
     expect(findMany).not.toHaveBeenCalled();

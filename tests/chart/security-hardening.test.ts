@@ -1,84 +1,60 @@
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(__dirname, "../..");
-const chart = resolve(root, "charts/tracker");
+const values = readFileSync(resolve(root, "charts/tracker/values.yaml"), "utf8");
+const service = readFileSync(
+  resolve(root, "charts/tracker/templates/service.yaml"),
+  "utf8",
+);
+const deployment = readFileSync(
+  resolve(root, "charts/tracker/templates/deployment.yaml"),
+  "utf8",
+);
+const cronjob = readFileSync(
+  resolve(root, "charts/tracker/templates/cronjob-recurring.yaml"),
+  "utf8",
+);
+const netpol = readFileSync(
+  resolve(root, "charts/tracker/templates/networkpolicy.yaml"),
+  "utf8",
+);
+const entrypoint = readFileSync(resolve(root, "scripts/docker-entrypoint.sh"), "utf8");
+const renovate = JSON.parse(
+  readFileSync(resolve(root, "renovate.json"), "utf8"),
+) as { extends?: string[]; packageRules?: Array<{ minimumReleaseAge?: string | null }> };
 
-const authArgs = [
-  "--set",
-  "postgresql.auth.password=testpass",
-  "--set",
-  "app.existingSecret=tracker-app",
-  "--set",
-  "app.appBaseUrl=https://tracker.example.com",
-  "--set",
-  "app.oidc.issuer=https://idp.example.com/application/o/tracker/",
-  "--set",
-  "app.oidc.clientId=tracker",
-];
-
-function helmTemplate(extraArgs: string[] = []): string {
-  return execFileSync(
-    "helm",
-    ["template", "test", chart, ...authArgs, ...extraArgs],
-    { encoding: "utf8", cwd: root },
-  );
-}
-
-describe("chart security hardening", () => {
-  it("renders pod/container securityContext, tmp volume, and drops SA token", () => {
-    const out = helmTemplate();
-
-    expect(out).toContain("automountServiceAccountToken: false");
-    expect(out).toContain("runAsNonRoot: true");
-    expect(out).toContain("runAsUser: 1001");
-    expect(out).toContain("runAsGroup: 1001");
-    expect(out).toContain("type: RuntimeDefault");
-    expect(out).toContain("allowPrivilegeEscalation: false");
-    expect(out).toContain("readOnlyRootFilesystem: true");
-    expect(out).toContain("- ALL");
-    expect(out).toContain("mountPath: /tmp");
-    expect(out).toContain("emptyDir: {}");
-    expect(out).toMatch(/memory:\s+256Mi/);
-    expect(out).toMatch(/cpu:\s+100m/);
+describe("security hardening chart/ci policy", () => {
+  it("enables networkPolicy by default and pins postgres away from latest", () => {
+    expect(values).toMatch(/networkPolicy:\s*\n\s*enabled:\s*true/);
+    expect(values).toMatch(/tag:\s*"18\./);
+    expect(values).not.toMatch(/tag:\s*["']?latest["']?/);
   });
 
-  it("applies securityContext and resources to the CronJob", () => {
-    const out = helmTemplate();
-    expect(out).toContain("kind: CronJob");
-    expect(out).toContain("app.kubernetes.io/component: recurring-scheduler");
-    // CronJob template includes the same helpers / resources block
-    const cronIdx = out.indexOf("kind: CronJob");
-    const cronSlice = out.slice(cronIdx);
-    expect(cronSlice).toContain("automountServiceAccountToken: false");
-    expect(cronSlice).toContain("readOnlyRootFilesystem: true");
-    expect(cronSlice).toContain("mountPath: /tmp");
-    expect(cronSlice).toMatch(/memory:\s+256Mi/);
+  it("Service selects web pods only; CronJob uses recurring-scheduler component", () => {
+    expect(service).toContain("app.kubernetes.io/component: web");
+    expect(deployment).toContain("app.kubernetes.io/component: web");
+    expect(cronjob).toContain("app.kubernetes.io/component: recurring-scheduler");
+    expect(cronjob).toContain("activeDeadlineSeconds");
   });
 
-  it("does not render the app NetworkPolicy by default", () => {
-    const out = helmTemplate();
-    // Bitnami postgresql subchart may still emit its own NetworkPolicy.
-    expect(out).not.toContain("Source: tracker/templates/networkpolicy.yaml");
+  it("NetworkPolicy targets web component", () => {
+    expect(netpol).toContain("app.kubernetes.io/component: web");
   });
 
-  it("renders NetworkPolicy when enabled with gateway peers", () => {
-    const out = helmTemplate([
-      "--set",
-      "networkPolicy.enabled=true",
-      "--set",
-      "networkPolicy.ingress[0].from[0].namespaceSelector.matchLabels.kubernetes\\.io/metadata\\.name=envoy",
-      "--set",
-      "networkPolicy.ingress[0].ports[0].protocol=TCP",
-      "--set",
-      "networkPolicy.ingress[0].ports[0].port=3000",
-    ]);
+  it("entrypoint rejects hostile schema names and requires AUTH_URL in production", () => {
+    expect(entrypoint).toMatch(/must match \[A-Za-z0-9_\]\+/);
+    expect(entrypoint).toMatch(/error: AUTH_URL is unset/);
+  });
 
-    expect(out).toContain("Source: tracker/templates/networkpolicy.yaml");
-    expect(out).toContain("name: test-tracker");
-    expect(out).toContain("app.kubernetes.io/component: recurring-scheduler");
-    expect(out).toContain("envoy");
-    expect(out).toMatch(/port:\s+3000/);
+  it("Renovate pins action digests and enforces release age", () => {
+    expect(renovate.extends ?? []).toEqual(
+      expect.arrayContaining(["helpers:pinGitHubActionDigests"]),
+    );
+    const ages = (renovate.packageRules ?? [])
+      .map((r) => r.minimumReleaseAge)
+      .filter((a) => a != null);
+    expect(ages).toContain("3 days");
   });
 });

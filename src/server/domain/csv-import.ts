@@ -341,17 +341,37 @@ export function buildImportPlan(
     const negatives = group.filter((r) => r.signedMinor < 0n && !used.has(r.lineNumber));
     const positives = group.filter((r) => r.signedMinor > 0n && !used.has(r.lineNumber));
     while (negatives.length && positives.length) {
-      const outflow = negatives.shift()!;
-      const inflowIdx = positives.findIndex(
-        (p) =>
-          p.accountName.trim().toLowerCase() !==
-          outflow.accountName.trim().toLowerCase(),
-      );
-      if (inflowIdx < 0) {
-        negatives.unshift(outflow);
+      const outflow = negatives[0]!;
+      const candidates = positives
+        .map((p, idx) => ({ p, idx }))
+        .filter(
+          ({ p }) =>
+            p.accountName.trim().toLowerCase() !==
+            outflow.accountName.trim().toLowerCase(),
+        );
+      if (candidates.length === 0) {
         break;
       }
-      const inflow = positives.splice(inflowIdx, 1)[0]!;
+      if (candidates.length > 1) {
+        // Ambiguous: multiple opposite-sign rows on distinct accounts — do not guess.
+        for (const row of [...negatives, ...positives]) {
+          if (used.has(row.lineNumber)) continue;
+          used.add(row.lineNumber);
+          actions.push({
+            kind: "fail",
+            lineNumber: row.lineNumber,
+            title: row.title,
+            message:
+              "Ambiguous transfer pair; edit the CSV or import rows separately",
+          });
+        }
+        negatives.length = 0;
+        positives.length = 0;
+        break;
+      }
+      negatives.shift();
+      const { p: inflow, idx: inflowIdx } = candidates[0]!;
+      positives.splice(inflowIdx, 1);
       used.add(outflow.lineNumber);
       used.add(inflow.lineNumber);
       const amountMinor =

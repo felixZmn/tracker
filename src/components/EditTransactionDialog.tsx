@@ -10,6 +10,7 @@ import {
 } from "@/src/lib/api-client";
 import { dateTimeLocalToIso, toDateTimeLocalValue } from "@/src/lib/datetime-local";
 import { formatMoneyDisplay } from "@/src/lib/format-money";
+import { majorToMinorString } from "@/src/lib/currency-digits";
 
 type EditTransactionDialogProps = {
   transaction: ApiTransaction | null;
@@ -95,19 +96,6 @@ export function EditTransactionDialog({
 
   if (!transaction) return null;
 
-  function majorToMinorString(major: string): string {
-    const trimmed = major.trim();
-    if (!/^\d+(\.\d+)?$/.test(trimmed)) {
-      throw new Error("Enter a valid amount");
-    }
-    const [whole, frac = ""] = trimmed.split(".");
-    if (frac.length > 2) throw new Error("Too many decimal places");
-    const padded = frac.padEnd(2, "0");
-    const combined = `${whole}${padded}`.replace(/^0+(?=\d)/, "") || "0";
-    if (combined === "0") throw new Error("Amount must be greater than zero");
-    return combined;
-  }
-
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!transaction) return;
@@ -119,6 +107,7 @@ export function EditTransactionDialog({
           if (!ok) return;
         }
         const isTransfer = transaction.type === "transfer";
+        const amountMinor = majorToMinorString(amountMajor, transaction.currency);
         await apiFetch(`/api/v1/transactions/${transaction.id}`, {
           method: "PATCH",
           body: JSON.stringify(
@@ -126,7 +115,7 @@ export function EditTransactionDialog({
               ? {
                   title,
                   description: description || null,
-                  amountMinor: majorToMinorString(amountMajor),
+                  amountMinor,
                   accountId,
                   transferToAccountId,
                   effectiveAt: dateTimeLocalToIso(effectiveAt),
@@ -134,7 +123,7 @@ export function EditTransactionDialog({
               : {
                   title,
                   description: description || null,
-                  amountMinor: majorToMinorString(amountMajor),
+                  amountMinor,
                   accountId,
                   categoryId,
                   effectiveAt: dateTimeLocalToIso(effectiveAt),
@@ -411,18 +400,17 @@ export function TransactionList({
               <p className="text-xs text-muted">
                 {tx.type === "transfer" ? "Transfer" : tx.type} ·{" "}
                 {new Date(tx.effectiveAt).toLocaleDateString()}
-                {tx.owner?.name || tx.owner?.email ? ` · ${tx.owner.name || tx.owner.email}` : ""}
-                {tx.createdViaProxy && (tx.recordedBy?.name || tx.recordedBy?.email)
-                  ? ` · recorded by ${tx.recordedBy.name || tx.recordedBy.email}`
+                {tx.owner?.name ? ` · ${tx.owner.name}` : ""}
+                {tx.createdViaProxy && tx.recordedBy?.name
+                  ? ` · recorded by ${tx.recordedBy.name}`
                   : tx.createdViaProxy
                     ? " · put on the list by a housemate"
                     : ""}
                 {!tx.createdViaProxy &&
-                tx.lastUpdatedBy &&
+                tx.lastUpdatedBy?.name &&
                 tx.updatedByUserId &&
-                tx.updatedByUserId !== tx.userId &&
-                (tx.lastUpdatedBy.name || tx.lastUpdatedBy.email)
-                  ? ` · updated by ${tx.lastUpdatedBy.name || tx.lastUpdatedBy.email}`
+                tx.updatedByUserId !== tx.userId
+                  ? ` · updated by ${tx.lastUpdatedBy.name}`
                   : ""}
               </p>
             </div>
