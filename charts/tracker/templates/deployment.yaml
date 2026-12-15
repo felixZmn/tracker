@@ -74,6 +74,11 @@ spec:
             # CNPG / Crunchy / cloud Postgres require TLS (hostssl).
             - name: DATABASE_SSLMODE
               value: {{ .Values.externalDatabase.sslmode | default "require" | quote }}
+            {{- if .Values.externalDatabase.sslInsecure }}
+            # Operator/private CA not in the trust store. Skip verification until a CA is mounted.
+            - name: DATABASE_SSL_INSECURE
+              value: "1"
+            {{- end }}
             {{- end }}
             {{- if .Values.app.existingSecret }}
             - name: AUTH_SECRET

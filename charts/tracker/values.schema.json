@@ -26,7 +26,8 @@
       "properties": {
         "existingSecret": { "type": "string" },
         "existingSecretKey": { "type": "string" },
-        "schema": { "type": "string" }
+        "schema": { "type": "string" },
+        "sslInsecure": { "type": "boolean" }
       }
     },
     "app": {

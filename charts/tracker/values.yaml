@@ -78,6 +78,9 @@ externalDatabase:
   # Prefer verify-full (+ CA) for hardened external Postgres; require is the safe default for CNPG.
   # node-pg / Prisma 7: CNPG rejects cleartext ("no encryption" → P1010). Use disable only for cleartext hosts.
   sslmode: require
+  # When true, set DATABASE_SSL_INSECURE=1 so the app does not verify the server certificate.
+  # Use for Crunchy/operator CAs that are not mounted into the pod. Default stays verifying.
+  sslInsecure: false
 
 app:
   existingSecret: ""

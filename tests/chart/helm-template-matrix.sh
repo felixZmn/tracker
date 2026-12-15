@@ -122,7 +122,19 @@ grep -q 'name: PRISMA_SCHEMA_NAME' "${OUT}/crunchy.yaml" || fail "Crunchy schema
 grep -q 'value: "tracker"' "${OUT}/crunchy.yaml" || fail "Crunchy schema value missing"
 grep -q 'name: DATABASE_SSLMODE' "${OUT}/crunchy.yaml" || fail "Crunchy DATABASE_SSLMODE missing"
 grep -q 'value: "require"' "${OUT}/crunchy.yaml" || fail "Crunchy should require TLS"
+grep -q 'name: DATABASE_SSL_INSECURE' "${OUT}/crunchy.yaml" && fail "Crunchy must not set DATABASE_SSL_INSECURE by default"
 pass "Crunchy PGO"
+
+echo "==> external DB sslInsecure sets DATABASE_SSL_INSECURE"
+helm template test "${CHART}" \
+  --set postgresql.enabled=false \
+  --set externalDatabase.existingSecret=tracker-pguser-tracker \
+  --set externalDatabase.existingSecretKey=uri \
+  --set externalDatabase.sslInsecure=true \
+  "${AUTH_ARGS[@]}" >"${OUT}/ssl-insecure.yaml"
+grep -q 'name: DATABASE_SSL_INSECURE' "${OUT}/ssl-insecure.yaml" || fail "sslInsecure missing DATABASE_SSL_INSECURE"
+grep -A1 'name: DATABASE_SSL_INSECURE' "${OUT}/ssl-insecure.yaml" | grep -q 'value: "1"' || fail "DATABASE_SSL_INSECURE should be 1"
+pass "external DB sslInsecure"
 
 echo "==> incomplete auth must fail"
 if helm template test "${CHART}" --set postgresql.auth.password=testpass >"${OUT}/auth-bad.yaml" 2>"${OUT}/auth-bad.err"; then
