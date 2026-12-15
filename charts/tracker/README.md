@@ -105,6 +105,8 @@ externalDatabase:
   existingSecret: tracker-pguser-tracker
   existingSecretKey: uri
   # Omit schema when autoCreateUserSchema provisions the role schema.
+  # Crunchy's operator CA is not in the app trust store. Skip verification until a CA is mounted.
+  sslInsecure: true
 app:
   existingSecret: tracker-app
   appBaseUrl: https://tracker.example.com
@@ -116,7 +118,9 @@ app:
 The PostgreSQL secret must be in the Tracker release namespace. Use Crunchy's
 direct `uri` for migrations, not a PgBouncer URI. If the cluster uses another
 schema layout, set `externalDatabase.schema` explicitly and provision that
-schema with `CREATE` privileges for the application role.
+schema with `CREATE` privileges for the application role. When the operator CA
+is not mounted into the pod, set `externalDatabase.sslInsecure: true` so the
+app sets `DATABASE_SSL_INSECURE=1`. The default remains certificate verification.
 
 The app secret must contain `auth-secret` and `auth-oidc-client-secret`.
 `app.appBaseUrl` must be the public HTTPS origin; register
