@@ -7,7 +7,7 @@ import {
   type ApiCategory,
   type ApiRecurringDefinition,
 } from "@/src/lib/api-client";
-import { majorToMinorString, minorToMajorString } from "@/src/lib/major-to-minor";
+import { majorToMinorString, minorToMajorString } from "@/src/lib/currency-digits";
 import { resolveRecurringCategoryId } from "@/src/lib/resolve-recurring-category-id";
 
 export type RecurringKind = "income" | "expense" | "transfer";

@@ -2,9 +2,12 @@ import type { Prisma, Transaction, TransactionType } from "@/src/generated/prism
 import { prisma } from "@/src/server/db/prisma";
 import { SanitizeError, sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
-import { assertPositiveMinor } from "@/src/server/domain/money";
-import { MoneyMinorSchema, YearMonthSchema } from "@/src/lib/schemas";
+import { YearMonthSchema } from "@/src/lib/schemas";
 import { utcMonthRange } from "@/src/server/api/serialize";
+import {
+  parseAmountMinor,
+  parseEffectiveAt,
+} from "@/src/server/services/input-parse";
 import { voidTransfer } from "@/src/server/services/transfer-service";
 import {
   ensureSplitCoversDate,
@@ -45,27 +48,6 @@ export type UpdateTransactionInput = {
   householdId?: string | null;
   splitOverride?: SplitShareInput[] | null;
 };
-
-function parseAmountMinor(raw: string | number | bigint): bigint {
-  const parsed = MoneyMinorSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new ServiceError("validation_error", "amountMinor must be an integer string");
-  }
-  try {
-    assertPositiveMinor(parsed.data);
-  } catch {
-    throw new ServiceError("validation_error", "amountMinor must be > 0");
-  }
-  return parsed.data;
-}
-
-function parseEffectiveAt(raw: string | Date): Date {
-  const date = raw instanceof Date ? raw : new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    throw new ServiceError("validation_error", "effectiveAt must be a valid date-time");
-  }
-  return date;
-}
 
 function parseTitle(raw: string): string {
   try {
@@ -163,9 +145,6 @@ export async function getTransactionForActor(
   await assertCanSharedListMutate(actorUserId, tx);
   return tx;
 }
-
-/** Backward-compatible name for existing callers. */
-export const getTransactionForUser = getTransactionForActor;
 
 export async function createTransaction(
   actorUserId: string,

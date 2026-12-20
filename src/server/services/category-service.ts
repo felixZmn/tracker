@@ -12,19 +12,6 @@ export async function listCategories(userId: string): Promise<Category[]> {
   });
 }
 
-export async function getCategoryForUser(
-  userId: string,
-  categoryId: string,
-): Promise<Category> {
-  const category = await prisma.category.findFirst({
-    where: { id: categoryId, userId },
-  });
-  if (!category) {
-    throw new ServiceError("not_found", "Category not found");
-  }
-  return category;
-}
-
 export type CreateCategoryInput = {
   name: string;
   kind: CategoryKind;

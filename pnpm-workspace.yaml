@@ -2,7 +2,6 @@ packages:
   - "."
 
 # Auth.js still peers nodemailer 6–8; we use nodemailer ourselves for invite mail (OIDC-only).
-# vite-tsconfig-paths → tsconfck still peers TypeScript 5; TS 6 is API-compatible for tooling.
 peerDependencyRules:
   allowedVersions:
     nodemailer: ">=9"

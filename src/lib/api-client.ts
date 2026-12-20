@@ -37,14 +37,6 @@ export type ApiTransaction = {
   lastUpdatedBy?: { id: string; name: string | null };
 };
 
-export type ApiUser = {
-  id: string;
-  email: string;
-  displayName?: string;
-  currency: string | null;
-  currencyLocked: boolean;
-};
-
 export type ApiRecurringDefinition = {
   id: string;
   userId?: string;

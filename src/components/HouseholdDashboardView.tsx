@@ -7,7 +7,7 @@ import { CategoryExpenseBars } from "@/src/components/CategoryExpenseBars";
 import { SpendByMemberCard } from "@/src/components/SpendByMemberCard";
 import { WhoOwesWhomPanel } from "@/src/components/WhoOwesWhomPanel";
 import { apiFetch, type ApiCashflow, type ApiTransaction } from "@/src/lib/api-client";
-import { TransactionList } from "@/src/components/TransactionList";
+import { TransactionList } from "@/src/components/EditTransactionDialog";
 
 type HouseholdDashboardViewProps = {
   householdId: string;

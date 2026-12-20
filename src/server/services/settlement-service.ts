@@ -12,8 +12,8 @@ import {
 } from "@/src/server/domain/settlement";
 import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
 import { YearMonthSchema } from "@/src/lib/schemas";
-import type { ShareInput } from "@/src/server/domain/split";
 import { assertReferencedUsersAreHouseholdMembers } from "@/src/server/services/split-override";
+import { parseOverride } from "@/src/server/services/input-parse";
 
 type TxClient = Prisma.TransactionClient;
 
@@ -48,14 +48,6 @@ async function labelsForUserIds(userIds: string[]): Promise<Record<string, strin
     labels[user.id] = householdMemberLabel(user);
   }
   return labels;
-}
-
-function parseOverride(raw: unknown): ShareInput[] | null {
-  if (!raw || !Array.isArray(raw)) return null;
-  return raw.map((s) => {
-    const row = s as { userId: string; shareBps: number };
-    return { userId: row.userId, shareBps: row.shareBps };
-  });
 }
 
 /**

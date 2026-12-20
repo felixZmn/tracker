@@ -12,6 +12,7 @@ import {
   type SettlementTxInput,
 } from "@/src/server/domain/settlement";
 import { assertReferencedUsersAreHouseholdMembers } from "@/src/server/services/split-override";
+import { parseOverride } from "@/src/server/services/input-parse";
 
 export type WhoOwesWhomStatus = "live" | "active" | "stale";
 
@@ -28,14 +29,6 @@ export type WhoOwesWhom = {
   obligations: WhoOwesWhomObligation[];
   memberLabels: Record<string, string>;
 };
-
-function parseOverride(raw: unknown): { userId: string; shareBps: number }[] | null {
-  if (!raw || !Array.isArray(raw)) return null;
-  return raw.map((s) => {
-    const row = s as { userId: string; shareBps: number };
-    return { userId: row.userId, shareBps: row.shareBps };
-  });
-}
 
 export async function getWhoOwesWhom(
   userId: string,

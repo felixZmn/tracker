@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createTransaction,
   deleteTransaction,
-  getTransactionForUser,
+  getTransactionForActor,
   updateTransaction,
 } from "@/src/server/services/transaction-service";
 import { ServiceError } from "@/src/server/api/service-error";
@@ -57,7 +57,7 @@ describe.skipIf(!hasDb)("transactions service (money + authz)", () => {
       effectiveAt: "2026-08-07T12:00:00.000Z",
     });
 
-    await expect(getTransactionForUser(userB.user.id, tx.id)).rejects.toBeInstanceOf(
+    await expect(getTransactionForActor(userB.user.id, tx.id)).rejects.toBeInstanceOf(
       ServiceError,
     );
   });
@@ -80,7 +80,7 @@ describe.skipIf(!hasDb)("transactions service (money + authz)", () => {
     expect(updated.amountMinor).toBe(750n);
 
     await deleteTransaction(userA.user.id, tx.id);
-    await expect(getTransactionForUser(userA.user.id, tx.id)).rejects.toBeInstanceOf(
+    await expect(getTransactionForActor(userA.user.id, tx.id)).rejects.toBeInstanceOf(
       ServiceError,
     );
   });

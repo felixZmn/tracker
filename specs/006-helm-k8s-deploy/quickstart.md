@@ -1,5 +1,7 @@
 # Quickstart: Validate Helm deploy & release packaging
 
+> **Superseded for releases:** Current publishing is documented in [`specs/021-auto-release-on-main/`](../021-auto-release-on-main/). This historical quickstart still describes the original Helm packaging checks.
+
 Validation guide for `006-helm-k8s-deploy`. Prove chart variants, private OCI contracts, Renovate policy, auth packaging, upgrade smoke, and release path filters without changing application money math.
 
 ## Prerequisites

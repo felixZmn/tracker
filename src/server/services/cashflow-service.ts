@@ -126,19 +126,3 @@ export async function getCashflowOverview(
     expenses: toNodes(expenseByLabel),
   };
 }
-
-/** Pure helper for unit tests: sum income/expense and leftover from minor amounts. */
-export function computeCashflowTotals(
-  incomes: bigint[],
-  expenses: bigint[],
-): { incomeTotal: bigint; expenseTotal: bigint; leftover: bigint } {
-  const incomeTotal = incomes.reduce((a, b) => a + b, 0n);
-  const expenseTotal = expenses.reduce((a, b) => a + b, 0n);
-  return {
-    incomeTotal,
-    expenseTotal,
-    leftover: incomeTotal - expenseTotal,
-  };
-}
-
-export { utcMonthRange };

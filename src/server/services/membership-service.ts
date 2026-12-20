@@ -7,21 +7,8 @@ import {
   type ShareBpsInput,
 } from "@/src/server/services/household-service";
 import { scaleRemainingShares } from "@/src/server/domain/split";
-import { utcMonthRange } from "@/src/server/api/serialize";
-
-function parseOverride(raw: unknown): ShareBpsInput[] | null {
-  if (!raw || !Array.isArray(raw)) return null;
-  return raw.map((s) => {
-    const row = s as { userId: string; shareBps: number };
-    return { userId: row.userId, shareBps: row.shareBps };
-  });
-}
-
-function utcYearMonth(at: Date): string {
-  const y = at.getUTCFullYear();
-  const m = String(at.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
+import { currentUtcYearMonth } from "@/src/server/api/serialize";
+import { parseOverride } from "@/src/server/services/input-parse";
 
 /**
  * UTC YYYY-MM months that block leave/remove (FR-010): non-voided household
@@ -43,7 +30,7 @@ export async function unsettledMonthsForMember(
 
   const byMonth = new Map<string, typeof txs>();
   for (const tx of txs) {
-    const yearMonth = utcYearMonth(tx.effectiveAt);
+    const yearMonth = currentUtcYearMonth(tx.effectiveAt);
     const list = byMonth.get(yearMonth) ?? [];
     list.push(tx);
     byMonth.set(yearMonth, list);
@@ -190,6 +177,3 @@ export async function removeHouseholdMember(
     return updated;
   });
 }
-
-/** Exported for tests that need month range helpers. */
-export { utcMonthRange };

@@ -2,7 +2,11 @@ import { prisma } from "@/src/server/db/prisma";
 import type { Prisma } from "@/src/generated/prisma/client";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import { ServiceError } from "@/src/server/api/service-error";
-import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
+import {
+  currentUtcYearMonth,
+  moneyToString,
+  utcMonthRange,
+} from "@/src/server/api/serialize";
 import {
   getHouseholdForMember,
   householdMemberLabel,
@@ -10,7 +14,6 @@ import {
 import type { CashflowNode, CashflowOverview } from "@/src/server/services/cashflow-service";
 import {
   buildMonthWindow,
-  getPersonalTrends,
   serializeCategoryTrendOverview,
   serializeTrendOverview,
   type CategoryTrendOverview,
@@ -159,12 +162,6 @@ export async function getHouseholdTrends(
   };
 }
 
-function utcYearMonthKey(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
-
 export async function getHouseholdCategoryTrends(
   userId: string,
   householdId: string,
@@ -199,7 +196,7 @@ export async function getHouseholdCategoryTrends(
 
   const aggregated = aggregateCategoryExpenseTrends(
     txs.map((tx) => ({
-      yearMonth: utcYearMonthKey(tx.effectiveAt),
+      yearMonth: currentUtcYearMonth(tx.effectiveAt),
       categoryLabel: tx.category?.name,
       amountMinor: tx.amountMinor,
     })),
@@ -337,4 +334,4 @@ export async function getHouseholdSpendByMember(
   };
 }
 
-export { serializeTrendOverview, serializeCategoryTrendOverview, getPersonalTrends };
+export { serializeTrendOverview, serializeCategoryTrendOverview };

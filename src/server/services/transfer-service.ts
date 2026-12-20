@@ -2,8 +2,10 @@ import type { Transaction } from "@/src/generated/prisma/client";
 import { prisma } from "@/src/server/db/prisma";
 import { sanitizeOptionalText, sanitizeText } from "@/src/server/api/sanitize";
 import { ServiceError } from "@/src/server/api/service-error";
-import { assertPositiveMinor } from "@/src/server/domain/money";
-import { MoneyMinorSchema } from "@/src/lib/schemas";
+import {
+  parseAmountMinor,
+  parseEffectiveAt,
+} from "@/src/server/services/input-parse";
 
 export type CreateTransferInput = {
   fromAccountId: string;
@@ -13,27 +15,6 @@ export type CreateTransferInput = {
   description?: string | null;
   effectiveAt: string | Date;
 };
-
-function parseAmountMinor(raw: string | number | bigint): bigint {
-  const parsed = MoneyMinorSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new ServiceError("validation_error", "amountMinor must be an integer string");
-  }
-  try {
-    assertPositiveMinor(parsed.data);
-  } catch {
-    throw new ServiceError("validation_error", "amountMinor must be > 0");
-  }
-  return parsed.data;
-}
-
-function parseEffectiveAt(raw: string | Date): Date {
-  const date = raw instanceof Date ? raw : new Date(raw);
-  if (Number.isNaN(date.getTime())) {
-    throw new ServiceError("validation_error", "effectiveAt must be a valid date-time");
-  }
-  return date;
-}
 
 export async function createTransfer(
   userId: string,

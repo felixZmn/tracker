@@ -9,12 +9,6 @@ export type SettlePrimaryAction = "settle" | "resettle" | "none";
 export const SETTLE_ERROR_GENERIC = "Could not settle this month";
 export const SETTLE_ERROR_NOTHING = "Nothing to settle for this month";
 
-export const SETTLE_STATUS_LABEL: Record<SettleUiStatus, string> = {
-  not_settled: "Not settled yet",
-  settled: "Settled",
-  out_of_date: "Out of date",
-};
-
 export function mapSettleUiStatus(status: WhoOwesWireStatus): SettleUiStatus {
   if (status === "active") return "settled";
   if (status === "stale") return "out_of_date";
@@ -67,21 +61,8 @@ export function canStartSettleAttempt(inFlight: boolean): boolean {
 }
 
 export function sanitizeSettleError(message: unknown): string {
-  if (typeof message !== "string" || !message.trim()) {
-    return SETTLE_ERROR_GENERIC;
-  }
-  const trimmed = message.trim();
-  if (trimmed === SETTLE_ERROR_NOTHING) {
+  if (typeof message === "string" && message.trim() === SETTLE_ERROR_NOTHING) {
     return SETTLE_ERROR_NOTHING;
-  }
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(trimmed)) {
-    return SETTLE_ERROR_GENERIC;
-  }
-  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(trimmed)) {
-    return SETTLE_ERROR_GENERIC;
-  }
-  if (trimmed.length > 120) {
-    return SETTLE_ERROR_GENERIC;
   }
   return SETTLE_ERROR_GENERIC;
 }

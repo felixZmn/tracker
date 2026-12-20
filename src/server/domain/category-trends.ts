@@ -115,19 +115,6 @@ export function categoryBarMaxMinor(months: { expenseTotalMinor: bigint }[]): bi
   return max;
 }
 
-/** Display-only 0–1 CSS ratio. Money values stay bigint. */
-export function categoryBarHeightRatio(value: bigint, max: bigint): number {
-  if (value <= 0n || max <= 0n) {
-    return 0;
-  }
-  const valueNumber = Number(value);
-  const maxNumber = Number(max);
-  if (!Number.isFinite(valueNumber) || !Number.isFinite(maxNumber) || maxNumber <= 0) {
-    return 0;
-  }
-  return Math.min(1, valueNumber / maxNumber);
-}
-
 export function resolveSelectedCategory(
   previousLabel: string | null | undefined,
   categories: { label: string }[],

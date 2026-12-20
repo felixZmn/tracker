@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { barHeightRatio } from "@/src/lib/bar-scale";
 import {
   aggregateCategoryExpenseTrends,
-  categoryBarHeightRatio,
   categoryBarMaxMinor,
   pickDefaultCategoryLabel,
   resolveSelectedCategory,
@@ -88,7 +88,7 @@ describe("aggregateCategoryExpenseTrends", () => {
   });
 });
 
-describe("categoryBarHeightRatio", () => {
+describe("category bar height ratio", () => {
   it("uses the selected series peak so 80 then 40 is 1 and 0.5 even if income is larger", () => {
     const months = [
       { yearMonth: "2026-07", expenseTotalMinor: 80n },
@@ -96,9 +96,9 @@ describe("categoryBarHeightRatio", () => {
     ];
     const max = categoryBarMaxMinor(months);
     expect(max).toBe(80n);
-    expect(categoryBarHeightRatio(80n, max)).toBe(1);
-    expect(categoryBarHeightRatio(40n, max)).toBe(0.5);
-    expect(categoryBarHeightRatio(0n, max)).toBe(0);
+    expect(barHeightRatio(80n, max)).toBe(1);
+    expect(barHeightRatio(40n, max)).toBe(0.5);
+    expect(barHeightRatio(0n, max)).toBe(0);
     expect(typeof max).toBe("bigint");
   });
 });
