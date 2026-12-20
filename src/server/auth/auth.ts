@@ -9,9 +9,6 @@ import {
 /**
  * Auth.js (NextAuth v5) — OIDC-only. No credentials / password provider.
  * Configure AUTH_OIDC_* in .env (see .env.example).
- *
- * AUTH_DEV_USER is optional documentation for integration tests that mock
- * sessions; it does NOT enable a Credentials provider — Auth.js remains OIDC-only.
  */
 const authEnv = resolveAuthEnv();
 
