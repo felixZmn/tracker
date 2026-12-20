@@ -123,7 +123,7 @@ pnpm exec vitest run tests/chart/renovate-policy.test.ts
 
 **SC-004 validation steps**:
 
-1. Confirm the weekly Monday cron in `.github/workflows/renovate.yml`, `schedule: ["at any time"]` in `renovate.json`, and managers (npm, docker, docker-compose, github-actions, helm).
+1. Confirm the weekly Monday cron in `.github/workflows/renovate.yml`, `schedule: ["at any time"]` in `renovate.json`, `RENOVATE_DOCKER_MAX_PAGES=10`, and managers (npm, docker, docker-compose, github-actions, helm).
 2. Confirm minor/patch automerge enabled; majors **not** automerged (`tests/chart/renovate-policy.test.ts` must pass).
 3. Simulated or real check: open/observe a minor/patch Renovate PR with green CI and verify automerge is configured (`automerge: true` / platform automerge in `renovate.json` packageRules). After the first real Renovate PR merges automatically, note it in the release or ops log — config assertion (step 2) is the required automated gate for CI.
 

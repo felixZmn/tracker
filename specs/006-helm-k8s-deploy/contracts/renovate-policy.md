@@ -2,7 +2,7 @@
 
 ## Schedule
 
-- Run **once per week** via the GitHub Actions cron in `.github/workflows/renovate.yml` (Monday 03:00 UTC). `renovate.json` uses `"at any time"` so delayed workflow runs still create update PRs. Hourly PR creation is unlimited so one weekly run can open the grouped update plus pending majors.
+- Run **once per week** via the GitHub Actions cron in `.github/workflows/renovate.yml` (Monday 03:00 UTC). `renovate.json` uses `"at any time"` so delayed workflow runs still create update PRs. Hourly PR creation is unlimited so one weekly run can open the grouped update plus pending majors. The workflow sets `RENOVATE_DOCKER_MAX_PAGES=10` so Docker Hub tag timestamps stay available for the 3-day `minimumReleaseAge` check.
 
 ## Managers / scope (MUST cover)
 
