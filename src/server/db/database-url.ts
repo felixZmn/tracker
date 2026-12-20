@@ -37,6 +37,3 @@ export function withPrismaSchema(
     ? `${databaseUrl}&schema=${encoded}`
     : `${databaseUrl}?schema=${encoded}`;
 }
-
-/** @deprecated Use withPrismaSchema — kept name would be misleading. */
-export const withPublicSchema = withPrismaSchema;
