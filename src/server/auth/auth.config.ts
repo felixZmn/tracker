@@ -53,5 +53,3 @@ export const authConfig = {
   trustHost: true,
   useSecureCookies,
 } satisfies NextAuthConfig;
-
-export { oidcIssuer };
