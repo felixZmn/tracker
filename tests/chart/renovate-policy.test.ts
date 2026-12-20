@@ -7,6 +7,7 @@ const renovateWorkflow = readFileSync(
   resolve(root, ".github/workflows/renovate.yml"),
   "utf8",
 );
+const dockerfile = readFileSync(resolve(root, "Dockerfile"), "utf8");
 const renovate = JSON.parse(
   readFileSync(resolve(root, "renovate.json"), "utf8"),
 ) as {
@@ -67,6 +68,11 @@ describe("renovate policy", () => {
       (r) => r.matchUpdateTypes?.includes("major") && r.automerge === true,
     );
     expect(majorAutomerge).toBeUndefined();
+  });
+
+  it("installs Docker pnpm from package.json packageManager", () => {
+    expect(dockerfile).toMatch(/packageManager/);
+    expect(dockerfile).not.toMatch(/npm install -g pnpm@\d/);
   });
 
   it("installs pnpm and helm before npx renovate (global binarySource)", () => {
