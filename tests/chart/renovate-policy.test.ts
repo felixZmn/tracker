@@ -11,6 +11,8 @@ const renovate = JSON.parse(
   readFileSync(resolve(root, "renovate.json"), "utf8"),
 ) as {
   schedule?: string[];
+  prHourlyLimit?: number;
+  prConcurrentLimit?: number;
   enabledManagers?: string[];
   extends?: string[];
   packageRules?: Array<{
@@ -24,6 +26,8 @@ const renovate = JSON.parse(
 describe("renovate policy", () => {
   it("lets the weekly workflow cron decide when Renovate runs", () => {
     expect(renovate.schedule).toEqual(["at any time"]);
+    expect(renovate.prHourlyLimit).toBe(0);
+    expect(renovate.prConcurrentLimit).toBeGreaterThanOrEqual(20);
     expect(renovateWorkflow).toMatch(/cron:\s*["']0 3 \* \* 1["']/);
   });
 
