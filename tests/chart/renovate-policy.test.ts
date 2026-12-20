@@ -18,6 +18,12 @@ const renovate = JSON.parse(
   extends?: string[];
   packageRules?: Array<{
     matchUpdateTypes?: string[];
+    matchPackageNames?: string[];
+    matchManagers?: string[];
+    matchFileNames?: string[];
+    matchDepNames?: string[];
+    matchDatasources?: string[];
+    allowedVersions?: string;
     automerge?: boolean;
     groupName?: string;
     description?: string;
@@ -81,5 +87,28 @@ describe("renovate policy", () => {
     expect(renovateWorkflow).toMatch(/node-version:\s*["']?24["']?/);
     expect(renovateWorkflow).toMatch(/npx --yes renovate@44/);
     expect(renovateWorkflow).toMatch(/RENOVATE_DOCKER_MAX_PAGES:\s*["']10["']/);
+  });
+
+  it("holds majors that cannot land yet", () => {
+    const typescript = renovate.packageRules?.find(
+      (r) => r.matchPackageNames?.includes("typescript") && r.allowedVersions === "<7",
+    );
+    expect(typescript).toBeTruthy();
+
+    const renovateNode = renovate.packageRules?.find(
+      (r) =>
+        r.matchFileNames?.includes(".github/workflows/renovate.yml") &&
+        r.matchDepNames?.includes("node") &&
+        r.allowedVersions === "24",
+    );
+    expect(renovateNode).toBeTruthy();
+
+    const postgres = renovate.packageRules?.find(
+      (r) =>
+        r.matchPackageNames?.includes("postgres") &&
+        r.matchDatasources?.includes("docker") &&
+        r.allowedVersions === "<19",
+    );
+    expect(postgres).toBeTruthy();
   });
 });
