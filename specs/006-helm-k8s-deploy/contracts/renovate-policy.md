@@ -2,7 +2,7 @@
 
 ## Schedule
 
-- Run **once per week** via the GitHub Actions cron in `.github/workflows/renovate.yml` (Monday 03:00 UTC). `renovate.json` uses `"at any time"` so delayed workflow runs still create update PRs.
+- Run **once per week** via the GitHub Actions cron in `.github/workflows/renovate.yml` (Monday 03:00 UTC). `renovate.json` uses `"at any time"` so delayed workflow runs still create update PRs. Hourly PR creation is unlimited so one weekly run can open the grouped update plus pending majors.
 
 ## Managers / scope (MUST cover)
 
