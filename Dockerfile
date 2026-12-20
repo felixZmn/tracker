@@ -2,16 +2,18 @@
 # Multi-stage build: hoisted pnpm install inside Docker so Next standalone and
 # Prisma CLI resolve like a normal node_modules tree (no host-side flatten).
 
-FROM node:26.8.1-bookworm-slim AS build
+FROM node:26.15.0-bookworm-slim AS build
 
 RUN apt-get update -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
-  && rm -rf /var/lib/apt/lists/* \
-  && npm install -g pnpm@12.3.4
+  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# package.json "packageManager" is the single source of truth (Renovate updates it).
+RUN PNPM_VERSION="$(node -p "require('./package.json').packageManager.match(/pnpm@([^+]+)/)[1]")" \
+  && npm install -g --allow-scripts=pnpm "pnpm@${PNPM_VERSION}"
 COPY . .
 # Hoisted only for the image build — keeps local workspace pnpm isolated.
 # pnpm 11+ reads nodeLinker from pnpm-workspace.yaml (repo .npmrc is credentials-only).
@@ -70,7 +72,7 @@ copyPkg("pg");
 console.log("prisma-runtime packages:", [...seen].sort().join(", "));
 EOF
 
-FROM node:26.8.1-bookworm-slim AS runner
+FROM node:26.15.0-bookworm-slim AS runner
 
 RUN apt-get update -y \
   && apt-get install -y --no-install-recommends openssl ca-certificates \

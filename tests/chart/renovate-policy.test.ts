@@ -7,6 +7,7 @@ const renovateWorkflow = readFileSync(
   resolve(root, ".github/workflows/renovate.yml"),
   "utf8",
 );
+const dockerfile = readFileSync(resolve(root, "Dockerfile"), "utf8");
 const renovate = JSON.parse(
   readFileSync(resolve(root, "renovate.json"), "utf8"),
 ) as {
@@ -69,10 +70,16 @@ describe("renovate policy", () => {
     expect(majorAutomerge).toBeUndefined();
   });
 
+  it("installs Docker pnpm from package.json packageManager", () => {
+    expect(dockerfile).toMatch(/packageManager/);
+    expect(dockerfile).not.toMatch(/npm install -g pnpm@\d/);
+  });
+
   it("installs pnpm and helm before npx renovate (global binarySource)", () => {
     expect(renovateWorkflow).toMatch(/pnpm\/action-setup@/);
     expect(renovateWorkflow).toMatch(/azure\/setup-helm@/);
     expect(renovateWorkflow).toMatch(/node-version:\s*["']?24["']?/);
     expect(renovateWorkflow).toMatch(/npx --yes renovate@44/);
+    expect(renovateWorkflow).toMatch(/RENOVATE_DOCKER_MAX_PAGES:\s*["']10["']/);
   });
 });

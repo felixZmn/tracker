@@ -23,10 +23,10 @@ jobs:
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: "24.21.0"
+          node-version: "24.24.0"
       - uses: azure/setup-helm@v5.1.0
         with:
-          version: v4.2.4
+          version: v4.3.3
 
       - name: Run Renovate
         # Pin major: npm's "latest" dist-tag for `renovate` is still 37.x.
@@ -38,4 +38,8 @@ jobs:
           RENOVATE_HOST_RULES: '[{"matchHost":"ghcr.io","username":"${{ github.actor }}","password":"${{ secrets.GHCR_TOKEN }}"}]'
           RENOVATE_BINARY_SOURCE: "global"
           RENOVATE_GIT_AUTHOR: "${{ github.actor }} <${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com>"
+          # Docker Hub rejects anonymous tag pages after the first 1000 tags.
+          # Renovate 44 drops every tag timestamp when that later page fails, so
+          # minimumReleaseAge would otherwise park Docker/OCI updates forever.
+          RENOVATE_DOCKER_MAX_PAGES: "10"
           LOG_LEVEL: "info"
