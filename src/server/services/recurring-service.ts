@@ -22,7 +22,6 @@ import {
   shouldSkipMonthOnActivate,
 } from "@/src/server/domain/recurring-schedule";
 import { markSettlementsStaleForHouseholdMonth } from "@/src/server/services/settlement-service";
-import { serializeRecurring } from "@/src/server/api/serialize";
 
 function isUniqueViolation(err: unknown): boolean {
   return (
@@ -513,8 +512,6 @@ export async function deleteRecurringDefinition(userId: string, definitionId: st
     data: { deletedAt: new Date(), active: false, updatedByUserId: userId },
   });
 }
-
-export const serializeRecurringDefinition = serializeRecurring;
 
 function wasActiveOnOccurrence(definition: RecurringDefinition, occurrence: Date): boolean {
   if (definition.createdAt > occurrence) {
