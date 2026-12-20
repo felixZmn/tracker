@@ -2,14 +2,14 @@
 
 ## Schedule
 
-- Run **once per week** (e.g. early Monday UTC — exact cron in `renovate.json`).
+- Run **once per week** via the GitHub Actions cron in `.github/workflows/renovate.yml` (Monday 03:00 UTC). `renovate.json` uses `"at any time"` so delayed workflow runs still create update PRs.
 
 ## Managers / scope (MUST cover)
 
 | Area | Examples |
 |------|----------|
 | Application libraries | npm / pnpm lockfile |
-| Container base images | Dockerfile `FROM` digests/tags |
+| Container base images | Dockerfile `FROM` digests/tags; `docker-compose.yml` service images |
 | CI workflow deps | GitHub Actions versions |
 | Helm / chart deps | `charts/tracker/Chart.yaml` dependencies (e.g. bitnami/postgresql) |
 

@@ -5,7 +5,7 @@
     "group:allNonMajor",
     "helpers:pinGitHubActionDigests"
   ],
-  "schedule": ["before 6am on Monday"],
+  "schedule": ["at any time"],
   "timezone": "UTC",
   "dependencyDashboard": true,
   "osvVulnerabilityAlerts": true,
@@ -31,6 +31,7 @@
   "enabledManagers": [
     "npm",
     "dockerfile",
+    "docker-compose",
     "github-actions",
     "helmv3",
     "helm-values"
