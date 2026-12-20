@@ -164,9 +164,6 @@ export async function getTransactionForActor(
   return tx;
 }
 
-/** Backward-compatible name for existing callers. */
-export const getTransactionForUser = getTransactionForActor;
-
 export async function createTransaction(
   actorUserId: string,
   input: CreateTransactionInput,
