@@ -27,7 +27,6 @@
     "recurring:run": "node scripts/recurring-run-dev.mjs"
   },
   "dependencies": {
-    "@auth/prisma-adapter": "^2.11.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "d3-sankey": "^0.12.3",
