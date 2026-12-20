@@ -31,7 +31,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "d3-sankey": "^0.12.3",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.10",
     "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
     "nodemailer": "^10.6.7",
