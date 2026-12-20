@@ -22,10 +22,9 @@ const renovate = JSON.parse(
 };
 
 describe("renovate policy", () => {
-  it("runs on a weekly schedule", () => {
-    expect(renovate.schedule?.length).toBeGreaterThan(0);
-    const joined = (renovate.schedule ?? []).join(" ").toLowerCase();
-    expect(joined).toMatch(/monday|week/);
+  it("lets the weekly workflow cron decide when Renovate runs", () => {
+    expect(renovate.schedule).toEqual(["at any time"]);
+    expect(renovateWorkflow).toMatch(/cron:\s*["']0 3 \* \* 1["']/);
   });
 
   it("covers npm, docker, github-actions, and helm managers", () => {
@@ -34,6 +33,7 @@ describe("renovate policy", () => {
       expect.arrayContaining([
         "npm",
         "dockerfile",
+        "docker-compose",
         "github-actions",
         "helmv3",
         "helm-values",
