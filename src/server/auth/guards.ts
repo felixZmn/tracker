@@ -22,14 +22,3 @@ export async function requireHouseholdMember(householdId: string): Promise<{
   }
   return { user, membershipId: membership.id };
 }
-
-/**
- * Require that `resourceUserId` matches the current user (personal ownership).
- */
-export async function requireOwner(resourceUserId: string): Promise<User> {
-  const user = await requireUser();
-  if (user.id !== resourceUserId) {
-    throw new AuthError("You do not have access to this resource", "forbidden");
-  }
-  return user;
-}
