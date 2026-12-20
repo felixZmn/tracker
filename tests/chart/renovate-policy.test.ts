@@ -80,5 +80,6 @@ describe("renovate policy", () => {
     expect(renovateWorkflow).toMatch(/azure\/setup-helm@/);
     expect(renovateWorkflow).toMatch(/node-version:\s*["']?24["']?/);
     expect(renovateWorkflow).toMatch(/npx --yes renovate@44/);
+    expect(renovateWorkflow).toMatch(/RENOVATE_DOCKER_MAX_PAGES:\s*["']10["']/);
   });
 });
