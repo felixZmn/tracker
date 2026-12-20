@@ -70,7 +70,7 @@ See `specs/015-recurring-background-scheduler/quickstart.md` for validation step
 
 ## Spec Kit
 
-Feature artifacts live under `specs/` (current packaging plan: `specs/006-helm-k8s-deploy/`).
+Feature artifacts live under `specs/` (current packaging plan: `specs/021-auto-release-on-main/`).
 
 ## Kubernetes / Helm (private ghcr.io)
 
