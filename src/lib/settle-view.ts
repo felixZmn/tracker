@@ -61,21 +61,8 @@ export function canStartSettleAttempt(inFlight: boolean): boolean {
 }
 
 export function sanitizeSettleError(message: unknown): string {
-  if (typeof message !== "string" || !message.trim()) {
-    return SETTLE_ERROR_GENERIC;
-  }
-  const trimmed = message.trim();
-  if (trimmed === SETTLE_ERROR_NOTHING) {
+  if (typeof message === "string" && message.trim() === SETTLE_ERROR_NOTHING) {
     return SETTLE_ERROR_NOTHING;
-  }
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(trimmed)) {
-    return SETTLE_ERROR_GENERIC;
-  }
-  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(trimmed)) {
-    return SETTLE_ERROR_GENERIC;
-  }
-  if (trimmed.length > 120) {
-    return SETTLE_ERROR_GENERIC;
   }
   return SETTLE_ERROR_GENERIC;
 }

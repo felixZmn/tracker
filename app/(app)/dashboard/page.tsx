@@ -10,7 +10,7 @@ import { MonthSwitcher } from "@/src/components/MonthSwitcher";
 import { DashboardExtras } from "@/src/components/DashboardExtras";
 import { CashflowSankey } from "@/src/components/CashflowSankey";
 import { DashboardTrendCharts } from "@/src/components/DashboardTrendCharts";
-import { TransactionList } from "@/src/components/TransactionList";
+import { TransactionList } from "@/src/components/EditTransactionDialog";
 import { SetupBanner } from "@/src/components/SetupBanner";
 
 type SearchParams = Promise<{ month?: string }>;

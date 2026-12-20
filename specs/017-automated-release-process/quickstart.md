@@ -1,5 +1,7 @@
 # Quickstart: Automated release process
 
+> **Superseded:** Current publishing is documented in [`specs/021-auto-release-on-main/`](../021-auto-release-on-main/). This historical quickstart still mentions tag-gate scripts and tests that 021 removed.
+
 Validates the unified `vX.Y.Z` image+chart publish path. Does not require pushing to ghcr.io from a laptop.
 
 ## Prerequisites
