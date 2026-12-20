@@ -10,7 +10,6 @@ import {
 import type { CashflowNode, CashflowOverview } from "@/src/server/services/cashflow-service";
 import {
   buildMonthWindow,
-  getPersonalTrends,
   serializeCategoryTrendOverview,
   serializeTrendOverview,
   type CategoryTrendOverview,
@@ -337,4 +336,4 @@ export async function getHouseholdSpendByMember(
   };
 }
 
-export { serializeTrendOverview, serializeCategoryTrendOverview, getPersonalTrends };
+export { serializeTrendOverview, serializeCategoryTrendOverview };
