@@ -9,12 +9,6 @@ export type SettlePrimaryAction = "settle" | "resettle" | "none";
 export const SETTLE_ERROR_GENERIC = "Could not settle this month";
 export const SETTLE_ERROR_NOTHING = "Nothing to settle for this month";
 
-export const SETTLE_STATUS_LABEL: Record<SettleUiStatus, string> = {
-  not_settled: "Not settled yet",
-  settled: "Settled",
-  out_of_date: "Out of date",
-};
-
 export function mapSettleUiStatus(status: WhoOwesWireStatus): SettleUiStatus {
   if (status === "active") return "settled";
   if (status === "stale") return "out_of_date";
