@@ -7,7 +7,6 @@ import {
   type ShareBpsInput,
 } from "@/src/server/services/household-service";
 import { scaleRemainingShares } from "@/src/server/domain/split";
-import { utcMonthRange } from "@/src/server/api/serialize";
 
 function parseOverride(raw: unknown): ShareBpsInput[] | null {
   if (!raw || !Array.isArray(raw)) return null;
@@ -190,6 +189,3 @@ export async function removeHouseholdMember(
     return updated;
   });
 }
-
-/** Exported for tests that need month range helpers. */
-export { utcMonthRange };
