@@ -38,4 +38,8 @@ jobs:
           RENOVATE_HOST_RULES: '[{"matchHost":"ghcr.io","username":"${{ github.actor }}","password":"${{ secrets.GHCR_TOKEN }}"}]'
           RENOVATE_BINARY_SOURCE: "global"
           RENOVATE_GIT_AUTHOR: "${{ github.actor }} <${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com>"
+          # Docker Hub rejects anonymous tag pages after the first 1000 tags.
+          # Renovate 44 drops every tag timestamp when that later page fails, so
+          # minimumReleaseAge would otherwise park Docker/OCI updates forever.
+          RENOVATE_DOCKER_MAX_PAGES: "10"
           LOG_LEVEL: "info"
