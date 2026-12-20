@@ -1,7 +1,11 @@
 import { prisma } from "@/src/server/db/prisma";
 import { YearMonthSchema } from "@/src/lib/schemas";
 import { ServiceError } from "@/src/server/api/service-error";
-import { moneyToString, utcMonthRange } from "@/src/server/api/serialize";
+import {
+  currentUtcYearMonth,
+  moneyToString,
+  utcMonthRange,
+} from "@/src/server/api/serialize";
 import { classifySettlementDirection } from "@/src/server/domain/cashflow";
 import { aggregateCategoryExpenseTrends } from "@/src/server/domain/category-trends";
 
@@ -129,12 +133,6 @@ export type CategoryTrendOverview = {
   }[];
 };
 
-function utcYearMonthKey(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
-
 export async function getPersonalCategoryTrends(
   userId: string,
   endMonth: string,
@@ -169,7 +167,7 @@ export async function getPersonalCategoryTrends(
 
   const aggregated = aggregateCategoryExpenseTrends(
     txs.map((tx) => ({
-      yearMonth: utcYearMonthKey(tx.effectiveAt),
+      yearMonth: currentUtcYearMonth(tx.effectiveAt),
       categoryLabel: tx.category?.name,
       amountMinor: tx.amountMinor,
     })),

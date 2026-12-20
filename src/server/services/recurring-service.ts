@@ -14,8 +14,9 @@ import {
   replaceRecurringSplitShares,
   replaceTransactionSplitShares,
 } from "@/src/server/services/split-override";
-import { MoneyMinorSchema, DayOfMonthSchema } from "@/src/lib/schemas";
-import { assertPositiveMinor } from "@/src/server/domain/money";
+import { DayOfMonthSchema } from "@/src/lib/schemas";
+import { currentUtcYearMonth } from "@/src/server/api/serialize";
+import { parseAmountMinor } from "@/src/server/services/input-parse";
 import {
   isMonthDueForCatchUp,
   occurrenceDateUtc,
@@ -59,32 +60,13 @@ export type PatchRecurringInput = {
   splitOverride?: ShareBpsInput[] | null;
 };
 
-function parsePositiveAmount(raw: string | number | bigint): bigint {
-  const parsed = MoneyMinorSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new ServiceError("validation_error", "amountMinor must be an integer string");
-  }
-  try {
-    assertPositiveMinor(parsed.data);
-  } catch {
-    throw new ServiceError("validation_error", "amountMinor must be > 0");
-  }
-  return parsed.data;
-}
-
-function utcYearMonth(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
-
 function addUtcMonths(yearMonth: string, delta: number): string {
   const match = /^(\d{4})-(\d{2})$/.exec(yearMonth);
   if (!match) throw new Error("invalid yearMonth");
   const year = Number(match[1]);
   const month = Number(match[2]);
   const d = new Date(Date.UTC(year, month - 1 + delta, 1));
-  return utcYearMonth(d);
+  return currentUtcYearMonth(d);
 }
 
 async function assertRecurringAuthz(
@@ -137,7 +119,7 @@ export async function createRecurringDefinition(actorUserId: string, input: Crea
   const description = sanitizeOptionalText(input.description ?? undefined, {
     maxLength: 2000,
   });
-  const amountMinor = parsePositiveAmount(input.amountMinor);
+  const amountMinor = parseAmountMinor(input.amountMinor);
   const dayOfMonth = DayOfMonthSchema.parse(input.dayOfMonth);
   const active = input.active !== false;
   const ownerUserId = input.ownerUserId?.trim() || actorUserId;
@@ -348,7 +330,7 @@ export async function patchRecurringDefinition(
         : (sanitizeOptionalText(input.description, { maxLength: 2000 }) ?? null);
   }
   if (input.amountMinor !== undefined) {
-    data.amountMinor = parsePositiveAmount(input.amountMinor);
+    data.amountMinor = parseAmountMinor(input.amountMinor);
   }
   if (input.dayOfMonth !== undefined) {
     data.dayOfMonth = DayOfMonthSchema.parse(input.dayOfMonth);
@@ -618,7 +600,7 @@ export async function processDueMonthsForDefinition(
   now: Date,
   db: PrismaClient = prisma,
 ): Promise<MonthProcessResult> {
-  const currentMonth = utcYearMonth(now);
+  const currentMonth = currentUtcYearMonth(now);
   const previousMonth = addUtcMonths(currentMonth, -1);
   const monthsToCheck = [previousMonth, currentMonth];
 
@@ -633,7 +615,7 @@ export async function processDueMonthsForDefinition(
       continue;
     }
 
-    const createdYm = utcYearMonth(definition.createdAt);
+    const createdYm = currentUtcYearMonth(definition.createdAt);
     if (
       yearMonth === createdYm &&
       shouldSkipMonthOnActivate(yearMonth, definition.dayOfMonth, now)
