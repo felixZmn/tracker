@@ -21,6 +21,16 @@
 | Patch / bugfix | Packed into that same weekly PR (including non-major security/OSV upgrades); automerge when required status checks pass |
 | Major | Separate PR per major (including major security upgrades) — **no** automerge |
 
+## Held majors
+
+These stay closed until the matching runtime or ecosystem constraint is gone:
+
+| Dependency | Hold | Why |
+|------------|------|-----|
+| `typescript` | `<7` | Current `typescript-eslint` / `eslint-config-next` reject TS 7 |
+| Renovate workflow Node | `24` | Renovate 44 refuses to start on Node 26 |
+| Docker `postgres` | `<19` | CI/chart stay on Postgres 18; do not jump CI/local to 19 alone |
+
 ## Post-merge
 
 Eligible merges to the default branch that affect app/chart/build MUST trigger the release workflow that publishes private image + chart to ghcr.io (see [oci-artifacts.md](./oci-artifacts.md) and [`specs/021-auto-release-on-main/`](../../021-auto-release-on-main/)).

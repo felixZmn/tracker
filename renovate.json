@@ -28,6 +28,24 @@
       "description": "Never automerge major updates",
       "matchUpdateTypes": ["major"],
       "automerge": false
+    },
+    {
+      "description": "Keep TypeScript on 6.x until typescript-eslint supports 7",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "Renovate 44 runtime cannot use Node 26",
+      "matchManagers": ["github-actions"],
+      "matchFileNames": [".github/workflows/renovate.yml"],
+      "matchDepNames": ["node"],
+      "allowedVersions": "24"
+    },
+    {
+      "description": "Keep CI and local Postgres on 18 until the chart/runtime move together",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "allowedVersions": "<19"
     }
   ],
   "enabledManagers": [
