@@ -13,10 +13,6 @@ export type SendMailResult = {
   error?: string;
 };
 
-export type MailTransport = {
-  sendMail(input: SendMailInput): Promise<SendMailResult>;
-};
-
 function smtpConfigured(): boolean {
   return Boolean(process.env.SMTP_URL?.trim() || process.env.SMTP_HOST?.trim());
 }
@@ -47,11 +43,6 @@ function getTransporter(): Transporter {
     cachedTransporter = createSmtpTransporter();
   }
   return cachedTransporter!;
-}
-
-/** Reset cached transporter (for tests). */
-export function resetMailTransportCache(): void {
-  cachedTransporter = undefined;
 }
 
 export async function sendMail(input: SendMailInput): Promise<SendMailResult> {
