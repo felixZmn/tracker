@@ -202,10 +202,10 @@ importers:
         version: 16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-auth:
         specifier: 5.0.0-beta.32
-        version: 5.0.0-beta.32(next@16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.8)(react@19.3.1)
+        version: 5.0.0-beta.32(next@16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@11.4.1)(react@19.3.1)
       nodemailer:
-        specifier: ^10.6.7
-        version: 10.6.8
+        specifier: ^11.4.1
+        version: 11.4.1
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -2729,8 +2729,8 @@ packages:
     resolution: {integrity: sha512-YHs7BmmcsdAI5Ozuf8JZo6PT0mv2GIWC9vMfvUC3dp65M8hn7Ux8CPL+2oBI7juNuj9d0ndhTcznq2ODBps9cQ==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.8:
-    resolution: {integrity: sha512-Z4WeCSM29G73P3h4ootS2M78AmFIqj5Th4mPT4oiJCZQr+UARQjS41qrqVGvdnt6roD341TXliqT0tuqD1Gg1A==}
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
     engines: {node: '>=20.0.0'}
 
   oauth4webapi@3.8.8:
@@ -3409,7 +3409,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@auth/core@0.41.3(nodemailer@10.6.8)':
+  '@auth/core@0.41.3(nodemailer@11.4.1)':
     dependencies:
       '@panva/hkdf': 1.2.1
       jose: 6.2.12
@@ -3417,7 +3417,7 @@ snapshots:
       preact: 10.24.3
       preact-render-to-string: 6.5.11(preact@10.24.3)
     optionalDependencies:
-      nodemailer: 10.6.8
+      nodemailer: 11.4.1
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -5787,13 +5787,13 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next-auth@5.0.0-beta.32(next@16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.8)(react@19.3.1):
+  next-auth@5.0.0-beta.32(next@16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@11.4.1)(react@19.3.1):
     dependencies:
-      '@auth/core': 0.41.3(nodemailer@10.6.8)
+      '@auth/core': 0.41.3(nodemailer@11.4.1)
       next: 16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
-      nodemailer: 10.6.8
+      nodemailer: 11.4.1
 
   next@16.5.3(@babel/core@7.29.7)(@playwright/test@1.66.1)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
@@ -5832,7 +5832,7 @@ snapshots:
 
   node-releases@2.0.54: {}
 
-  nodemailer@10.6.8: {}
+  nodemailer@11.4.1: {}
 
   oauth4webapi@3.8.8: {}
 
