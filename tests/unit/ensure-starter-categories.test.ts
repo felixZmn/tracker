@@ -30,12 +30,12 @@ describe.skipIf(!hasDb)("ensureStarterCategories", () => {
     }
   });
 
-  it("seeds 18 when flag null and zero category rows", async () => {
+  it("seeds 20 when flag null and zero category rows", async () => {
     const { user } = await bareUser("empty");
     ids.push(user.id);
     await ensureStarterCategories(user.id);
     const cats = await prisma.category.findMany({ where: { userId: user.id } });
-    expect(cats).toHaveLength(18);
+    expect(cats).toHaveLength(20);
     const refreshed = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(refreshed.defaultCategoriesProvisionedAt).not.toBeNull();
   });

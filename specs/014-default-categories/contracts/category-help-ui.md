@@ -19,8 +19,8 @@ Surfaces that list or pick personal categories MUST remain **name-first**. Help 
 
 ## Copy expectations (acceptance)
 
-- **Subscriptions** help (when revealed) guides recurring software / digital tools / personal SaaS (e.g. coding assistants).
-- **Utilities** help guides household utilities and self-hosted / cloud VPS or server bills.
+- **Tech** help is a short inclusion sentence covering hardware, software, apps, and hosting.
+- **Utilities** help is a short inclusion sentence covering electricity, heating, water, internet, and mobile.
 
 ## Non-goals
 

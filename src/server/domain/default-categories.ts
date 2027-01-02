@@ -33,12 +33,12 @@ export const STARTER_CATEGORIES: readonly StarterCategoryDef[] = [
   {
     name: "Groceries",
     kind: "expense",
-    helpText: "Food and household staples bought at stores.",
+    helpText: "Food and household staples from stores and bakeries.",
   },
   {
     name: "Dining out",
     kind: "expense",
-    helpText: "Restaurants, cafés, takeout, and meal delivery.",
+    helpText: "Restaurants, cafés, takeaway meals, and delivery.",
   },
   {
     name: "Housing",
@@ -48,13 +48,12 @@ export const STARTER_CATEGORIES: readonly StarterCategoryDef[] = [
   {
     name: "Utilities",
     kind: "expense",
-    helpText:
-      "Household utilities plus self-hosted or cloud server and VPS bills from hosting providers.",
+    helpText: "Electricity, heating, water, internet, and mobile.",
   },
   {
     name: "Transport",
     kind: "expense",
-    helpText: "Fuel, public transit, rideshares, and vehicle costs.",
+    helpText: "Fuel, public transit, car sharing, and local rides.",
   },
   {
     name: "Health",
@@ -69,24 +68,22 @@ export const STARTER_CATEGORIES: readonly StarterCategoryDef[] = [
   {
     name: "Entertainment",
     kind: "expense",
-    helpText:
-      "Leisure, media, and events — not primarily recurring software tools or SaaS.",
+    helpText: "Streaming, games, events, and tickets.",
   },
   {
     name: "Shopping",
     kind: "expense",
-    helpText: "Goods and general retail purchases.",
+    helpText: "Clothes, household goods, and general retail.",
   },
   {
-    name: "Subscriptions",
+    name: "Tech",
     kind: "expense",
-    helpText:
-      "Recurring software and digital tools, including personal or hobby SaaS such as coding assistants.",
+    helpText: "Hardware, software, apps, and hosting.",
   },
   {
     name: "Travel",
     kind: "expense",
-    helpText: "Trips, lodging, and other travel-related spend.",
+    helpText: "Trip transport, lodging, museums, and trip tickets.",
   },
   {
     name: "Education",
@@ -96,12 +93,22 @@ export const STARTER_CATEGORIES: readonly StarterCategoryDef[] = [
   {
     name: "Personal care",
     kind: "expense",
-    helpText: "Haircuts, toiletries, and wellness products or services.",
+    helpText: "Haircuts, toiletries, and cosmetics.",
   },
   {
     name: "Gifts & donations",
     kind: "expense",
-    helpText: "Gifts to others and charitable donations.",
+    helpText: "Presents and charitable donations.",
+  },
+  {
+    name: "Hobbies",
+    kind: "expense",
+    helpText: "Craft, sport, and hobby supplies.",
+  },
+  {
+    name: "Other",
+    kind: "expense",
+    helpText: "Cash withdrawals, bank fees, and miscellaneous spend.",
   },
 ] as const;
 

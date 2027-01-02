@@ -13,7 +13,7 @@
 ### Session 2026-08-24
 
 - Q: How should category help text work? → A: Optional help text on all personal categories (starter and custom); starters include defaults; shown on demand (not always-on under every name)
-- Q: Where should SaaS / self-hosting expenses (e.g. Cursor, Hetzner) go in the starter catalog? → A: No new categories — guide only via help text (Cursor-like SaaS → Subscriptions; Hetzner-like VPS/self-hosting → Utilities)
+- Q: Where should SaaS / self-hosting expenses (e.g. Cursor, Hetzner) go in the starter catalog? → A: **Tech** covers hardware, software, apps, and hosting.
 - Q: How complete must starter help text be in the spec? → A: Spec lists required intent/topics per category; exact wording may be finalized in planning
 - Q: Is category archive/remove in scope for this feature? → A: Yes — soft-archive (set `archivedAt`) via owner API + Categories settings UI so starters and customs can be retired the same way
 
@@ -76,9 +76,9 @@ An existing signed-in user who still has **zero** personal category rows **and**
 - Display names may collide if a user manually creates a category matching a default name before seeding runs: seeding MUST NOT create a second **active** category with the same name and kind for that user.
 - Household / proxy flows continue to use each member’s own categories; defaults are per user, not a shared household catalog.
 - Settlement or other system-managed categories (if any) remain separate from this personal starter catalog.
-- Recurring software tools billed monthly (e.g. a Cursor subscription used for fun) map to **Subscriptions** via help guidance, not a new starter category.
-- Self-hosted infrastructure bills (e.g. Hetzner VPS) map to **Utilities** via help guidance, not a new “cloud/hosting” starter category.
-- Users who want finer splits MAY create custom categories (e.g. “Homelab”); the starter set stays at 18.
+- Recurring software tools billed monthly (e.g. a Cursor subscription used for fun) map to **Tech**.
+- Self-hosted infrastructure bills (e.g. Hetzner VPS) map to **Tech**.
+- Users who want finer splits MAY create custom categories (e.g. “Homelab”); the starter set stays at 20.
 - Soft-archived categories remain owned rows (they count toward “already had categories” for ensure) but MUST NOT appear in active lists or pickers.
 
 ## Requirements *(mandatory)*
@@ -95,7 +95,7 @@ An existing signed-in user who still has **zero** personal category rows **and**
   3. Investments
   4. Other income
 
-  **Expense (14)**
+  **Expense (16)**
   5. Groceries
   6. Dining out
   7. Housing
@@ -105,15 +105,17 @@ An existing signed-in user who still has **zero** personal category rows **and**
   11. Insurance
   12. Entertainment
   13. Shopping
-  14. Subscriptions
+  14. Tech
   15. Travel
   16. Education
   17. Personal care
   18. Gifts & donations
+  19. Hobbies
+  20. Other
 
-  **Total: 18 categories.**
+  **Total: 20 categories.**
 
-  The catalog MUST NOT add separate starter categories for software-as-a-service or cloud/VPS hosting. Placement guidance MUST live in help text.
+  Software, apps, hardware, and hosting belong in **Tech**. Help text MUST stay a short inclusion sentence and MUST NOT redirect spend to another category.
 
 - **FR-003a**: Each starter category’s default help text MUST cover the required intent below. Exact final wording MAY be finalized during planning as long as these intents are met:
 
@@ -123,20 +125,22 @@ An existing signed-in user who still has **zero** personal category rows **and**
   | Side income | income | Freelance, gigs, secondary jobs |
   | Investments | income | Dividends, interest, investment payouts |
   | Other income | income | Catch-all for income that does not fit the above |
-  | Groceries | expense | Food and household staples from stores |
-  | Dining out | expense | Restaurants, cafés, takeout, delivery meals |
+  | Groceries | expense | Food and household staples from stores and bakeries |
+  | Dining out | expense | Restaurants, cafés, takeaway meals, delivery |
   | Housing | expense | Rent, mortgage, related housing payments |
-  | Utilities | expense | Household utilities **and** self-hosted / cloud server or VPS bills (e.g. hosting providers) |
-  | Transport | expense | Fuel, transit, rideshares, vehicle costs |
+  | Utilities | expense | Electricity, heating, water, internet, mobile |
+  | Transport | expense | Fuel, transit, car sharing, local rides |
   | Health | expense | Medical, dental, pharmacy, related care |
   | Insurance | expense | Insurance premiums (health, home, auto, etc.) |
-  | Entertainment | expense | Leisure, media, events (not primarily recurring SaaS tools) |
-  | Shopping | expense | Goods and general retail purchases |
-  | Subscriptions | expense | Recurring software and digital tools, including personal/hobby SaaS (e.g. coding assistants) |
-  | Travel | expense | Trips, lodging, travel-related spend |
+  | Entertainment | expense | Streaming, games, events, tickets |
+  | Shopping | expense | Clothes, household goods, general retail |
+  | Tech | expense | Hardware, software, apps, hosting |
+  | Travel | expense | Trip transport, lodging, museums, trip tickets |
   | Education | expense | Tuition, courses, learning materials |
-  | Personal care | expense | Haircuts, toiletries, wellness products/services |
-  | Gifts & donations | expense | Gifts to others and charitable donations |
+  | Personal care | expense | Haircuts, toiletries, cosmetics |
+  | Gifts & donations | expense | Presents and charitable donations |
+  | Hobbies | expense | Craft, sport, hobby supplies |
+  | Other | expense | Cash withdrawals, bank fees, miscellaneous spend |
 
 - **FR-004**: Starter categories MUST be owned by the individual user (same ownership model as manually created personal categories).
 - **FR-005**: If the user already has any personal category row (active or archived), or has already completed starter provisioning, the product MUST NOT bulk-insert the starter catalog. After provisioning completes once, later empty active lists (including soft-archive-all) MUST NOT re-seed.
@@ -166,14 +170,14 @@ An existing signed-in user who still has **zero** personal category rows **and**
 
 ### Measurable Outcomes
 
-- **SC-001**: 100% of newly signed-in test users with no prior categories see all 18 starter categories before they create any category manually.
+- **SC-001**: 100% of newly signed-in test users with no prior categories see all 20 starter categories before they create any category manually.
 - **SC-002**: A new user can complete Add Transaction for an expense using a starter category on the first attempt without visiting a “create category” step first.
 - **SC-003**: Users who already have at least one personal category keep an unchanged category count when the feature rolls out (no unexpected inserts in acceptance checks).
 - **SC-004**: Re-opening the app or repeating sign-in does not increase starter category count for a user who already received the catalog (duplicate rate = 0 in tests).
 - **SC-005**: Unauthorized access checks still pass: user A cannot list, rename, archive, or mutate help text on user B’s starter or custom categories.
 - **SC-006**: At least 4 income and 10 expense starter categories are present so income and expense recording both have meaningful choices out of the box.
 - **SC-007**: For every starter category, a new user can reveal help text on demand and understand typical use without leaving the category picker or settings context.
-- **SC-008**: In acceptance review, a tester looking for where to put a personal SaaS subscription and a VPS/hosting bill finds guidance under Subscriptions and Utilities help text respectively, without needing new starter category names.
+- **SC-008**: In acceptance review, a tester looking for where to put a personal SaaS subscription and a VPS/hosting bill finds the **Tech** starter category.
 
 ## Assumptions
 
