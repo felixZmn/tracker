@@ -17,7 +17,7 @@ import {
   getHouseholdSpendByMember,
 } from "@/src/server/services/household-cashflow-service";
 import { getWhoOwesWhom } from "@/src/server/services/who-owes-service";
-import { moneyToString } from "@/src/server/api/serialize";
+import { currentUtcYearMonth, moneyToString } from "@/src/server/api/serialize";
 
 const hasDb = !!process.env.DATABASE_URL;
 const userIds: string[] = [];
@@ -305,19 +305,23 @@ describe.skipIf(!hasDb)("household spend by member", () => {
 
   it("keeps the full expense on its owner when the split is even", async () => {
     const { a, b, hh } = await pair("hsb10");
+    // Invite splits take effect at accept time, so the even-split expense must
+    // land in the current month after the pair is formed.
+    const effectiveAt = new Date();
+    const yearMonth = currentUtcYearMonth(effectiveAt);
     await createTransaction(a.user.id, {
       type: "expense",
       title: "Rent",
       amountMinor: "100",
       accountId: a.account.id,
       categoryId: a.expenseCat.id,
-      effectiveAt: new Date("2026-12-31T12:00:00.000Z"),
+      effectiveAt,
       householdId: hh.id,
     });
 
-    const before = await getWhoOwesWhom(a.user.id, hh.id, "2026-12");
-    const card = await getHouseholdSpendByMember(a.user.id, hh.id, "2026-12");
-    const after = await getWhoOwesWhom(a.user.id, hh.id, "2026-12");
+    const before = await getWhoOwesWhom(a.user.id, hh.id, yearMonth);
+    const card = await getHouseholdSpendByMember(a.user.id, hh.id, yearMonth);
+    const after = await getWhoOwesWhom(a.user.id, hh.id, yearMonth);
 
     expect(amountOf(card, a.user.id)).toBe(100n);
     expect(amountOf(card, b.user.id)).toBe(0n);

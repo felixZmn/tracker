@@ -45,16 +45,16 @@ describe.skipIf(!hasDb)("default categories integration", () => {
     }
   });
 
-  it("seeds 18 on first list, stays at 18, and supports expense with starter (SC-002)", async () => {
+  it("seeds 20 on first list, stays at 20, and supports expense with starter (SC-002)", async () => {
     const { user, account } = await bareUser("new");
     ids.push(user.id);
 
     const first = await listCategories(user.id);
     expect(first.map((c) => c.name).sort()).toEqual([...STARTER_CATEGORY_NAMES].sort());
-    expect(first).toHaveLength(18);
+    expect(first).toHaveLength(20);
 
     const second = await listCategories(user.id);
-    expect(second).toHaveLength(18);
+    expect(second).toHaveLength(20);
 
     const groceries = first.find((c) => c.name === "Groceries")!;
     const tx = await createTransaction(user.id, {
@@ -96,9 +96,9 @@ describe.skipIf(!hasDb)("default categories integration", () => {
     const cats = await prisma.category.findMany({
       where: { userId: user.id, archivedAt: null },
     });
-    expect(cats).toHaveLength(18);
+    expect(cats).toHaveLength(20);
     const keys = cats.map((c) => `${c.kind}:${c.name}`);
-    expect(new Set(keys).size).toBe(18);
+    expect(new Set(keys).size).toBe(20);
   });
 
   it("supports helpText create/patch/clear and soft-archive", async () => {
@@ -120,14 +120,12 @@ describe.skipIf(!hasDb)("default categories integration", () => {
     expect(renamed.name).toBe("Lab gear");
     expect(renamed.helpText).toBeNull();
 
-    const subscriptions = (await listCategories(user.id)).find(
-      (c) => c.name === "Subscriptions",
-    )!;
-    expect(subscriptions.helpText).toBeTruthy();
+    const tech = (await listCategories(user.id)).find((c) => c.name === "Tech")!;
+    expect(tech.helpText).toBeTruthy();
 
-    await updateCategory(user.id, subscriptions.id, { archived: true });
+    await updateCategory(user.id, tech.id, { archived: true });
     const after = await listCategories(user.id);
-    expect(after.some((c) => c.id === subscriptions.id)).toBe(false);
+    expect(after.some((c) => c.id === tech.id)).toBe(false);
   });
 
   it("denies updateCategory for another user", async () => {

@@ -18,21 +18,23 @@ const EXPECTED_NAMES = [
   "Insurance",
   "Entertainment",
   "Shopping",
-  "Subscriptions",
+  "Tech",
   "Travel",
   "Education",
   "Personal care",
   "Gifts & donations",
+  "Hobbies",
+  "Other",
 ];
 
 describe("starter category catalog", () => {
-  it("has exactly 18 entries with FR-003 names and kinds", () => {
-    expect(STARTER_CATEGORIES).toHaveLength(18);
+  it("has exactly 20 entries with FR-003 names and kinds", () => {
+    expect(STARTER_CATEGORIES).toHaveLength(20);
     expect(STARTER_CATEGORY_NAMES).toEqual(EXPECTED_NAMES);
     const income = STARTER_CATEGORIES.filter((c) => c.kind === "income");
     const expense = STARTER_CATEGORIES.filter((c) => c.kind === "expense");
     expect(income).toHaveLength(4);
-    expect(expense).toHaveLength(14);
+    expect(expense).toHaveLength(16);
   });
 
   it("gives every starter non-empty helpText", () => {
@@ -41,11 +43,10 @@ describe("starter category catalog", () => {
     }
   });
 
-  it("covers SaaS/tools in Subscriptions and VPS/hosting in Utilities", () => {
-    const subscriptions = STARTER_CATEGORIES.find((c) => c.name === "Subscriptions")!;
-    const utilities = STARTER_CATEGORIES.find((c) => c.name === "Utilities")!;
-    expect(subscriptions.helpText.toLowerCase()).toMatch(/software|saas|tool/);
-    expect(utilities.helpText.toLowerCase()).toMatch(/utilit/);
-    expect(utilities.helpText.toLowerCase()).toMatch(/vps|hosting|server/);
+  it("covers hardware, software, and hosting in Tech", () => {
+    const tech = STARTER_CATEGORIES.find((c) => c.name === "Tech")!;
+    expect(tech.helpText.toLowerCase()).toMatch(/hardware/);
+    expect(tech.helpText.toLowerCase()).toMatch(/software|apps/);
+    expect(tech.helpText.toLowerCase()).toMatch(/hosting/);
   });
 });
